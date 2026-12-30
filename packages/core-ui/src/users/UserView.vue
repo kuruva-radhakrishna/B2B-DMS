@@ -6,6 +6,7 @@ import { Button, Switch, Badge, toast } from 'frappe-ui'
 import { AVAILABILITY, RANK_LABEL, typeLabel, scopeOf, maskPan, branchName, effectiveSwitches, downlineIds, dayLabel, BRANCHES_ON, teamIdOf, teamLabel } from './rules.js'
 import { screenValues } from './screens.js'
 import ScreenAccess from './ScreenAccess.vue'
+import DataSelect from '@mh/core-ui/components/DataSelect.vue'
 
 const props = defineProps({ um: { type: Object, required: true }, db: { type: Object, required: true }, userId: { type: String, required: true } })
 const emit = defineEmits(['back', 'new', 'edit', 'open-user', 'deactivate', 'handover', 'reactivate'])
@@ -86,7 +87,7 @@ const reqBy = (a) => (a.requestedByName ? `${a.requestedByName} (${a.requestedBy
           <div v-for="[k, v] in fields" :key="k" class="border-b pb-1"><dt class="text-xs text-ink-gray-5">{{ k }}</dt><dd class="break-words text-base text-ink-gray-9">{{ v }}</dd></div>
           <div v-if="i === 0" class="border-b pb-1">
             <dt class="text-xs text-ink-gray-5">Availability (Absent approvers are skipped)</dt>
-            <dd><select v-if="u.active" class="rounded-4 border-0 bg-transparent py-0 pl-0 pr-6 text-base text-ink-gray-9" :value="u.availability || 'Present'" :disabled="busy || isSelf" @change="setAvailability($event.target.value)"><option v-for="a in AVAILABILITY" :key="a">{{ a }}</option></select><span v-else class="text-base">{{ u.availability || 'Present' }}</span></dd>
+            <dd><div v-if="u.active" class="w-36"><DataSelect :model-value="u.availability || 'Present'" compact :clearable="false" :options="AVAILABILITY" :disabled="busy || isSelf" aria-label="Availability" @update:model-value="setAvailability" /></div><span v-else class="text-base">{{ u.availability || 'Present' }}</span></dd>
           </div>
         </dl>
       </template>

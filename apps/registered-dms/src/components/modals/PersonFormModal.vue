@@ -6,11 +6,15 @@
 import { ref, computed, watch } from 'vue'
 import { Dialog, Button, FormControl, Checkbox, toast } from 'frappe-ui'
 import PersonSelect from '@mh/core-ui/components/PersonSelect.vue'
+import DataSelect from '@mh/core-ui/components/DataSelect.vue'
 import { useDb } from '@/stores/db'
 import { GENDERS, CONTACT_TYPES, ADDRESS_TYPES, RELATIONSHIPS } from '@/data/masters'
-import { submitRequest, approve, reject, isMyTurn } from '@/services/approvals'
+import { submitRequest, approve, reject, isMyTurn, needsApprover } from '@/services/approvals'
 import { assertRoom } from '@/services/lifecycle'
 import { visibleUserIds } from '@/services/access'
+import { lookupReference, referrerOwner } from '@/services/reference'
+import { cleanClientId, looksLikeClientId, referenceProblem } from '@mh/core-ui/clients/reference.js'
+import { now } from '@/utils/format'
 
 const props = defineProps({ mode: { type: String, default: 'prospect' }, clientId: String, request: Object })
 const open = defineModel('open', { default: false })
@@ -26,12 +30,15 @@ const blank = () => ({
 })
 const f = ref(blank())
 const errors = ref({})
+// Referred by: the Client ID of the client who referred them (optional; saved on the person as referredBy, as on the Data tab)
+const refId = ref('')
 watch(open, (v) => {
   if (!v) return
-  errors.value = {}
+  errors.value = {}; refId.value = ''
   if (props.request) {
     const src = props.mode === 'member' ? props.request.payload.member : props.request.payload.client.members[0]
     f.value = { ...JSON.parse(JSON.stringify(src)), assignedTo: props.request.payload.client?.assignedTo }
+    refId.value = src.referredBy?.clientId || ''
   } else f.value = blank()
 })
 const reviewing = computed(() => !!props.request)
@@ -39,7 +46,18 @@ const canDecide = computed(() => props.request && props.request.status === 'Pend
 // VP and President create Prospects for their own (personal) book only (product owner, 06 Nov 2026)
 const personalOnly = computed(() => ['VP', 'President'].includes(db.me?.role))
 const assignees = computed(() => db.users.filter((u) => u.active && u.role !== 'Admin' && (personalOnly.value ? u.id === db.sessionUserId : db.me.role === 'Admin' || visibleUserIds().includes(u.id))))
-const title = computed(() => (props.mode === 'member' ? 'Add Group Member' : 'Create Prospect'))
+// Assigned to follows Referred by: the referrer's IS, when they are someone this user may assign to (29 Dec 2026). The
+// list stays open: Admin (or anyone with choices) can pick someone else after.
+const refView = computed(() => (looksLikeClientId(refId.value) ? lookupReference(refId.value) : null))
+const refFollowed = ref(false)
+watch(() => cleanClientId(refId.value), (id) => {
+  refFollowed.value = false
+  if (props.mode !== 'prospect' || reviewing.value || !looksLikeClientId(id)) return
+  const owner = referrerOwner(id)
+  if (owner && assignees.value.some((u) => u.id === owner)) { f.value.assignedTo = owner; refFollowed.value = true }
+})
+watch(() => f.value.assignedTo, (v) => { if (refFollowed.value && v !== referrerOwner(refId.value)) refFollowed.value = false })
+const title = computed(() => (reviewing.value ? (props.mode === 'member' ? 'Edit the new group member' : 'Edit the new Prospect') : props.mode === 'member' ? 'Add Group Member' : 'Create Prospect'))
 
 function validate() {
   const e = {}
@@ -54,6 +72,7 @@ function validate() {
   if (v.emails.some((x) => x.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x.email))) e.emails = 'Enter a valid email address.'
   if (v.addresses.some((a) => a.pin && !/^\d{6}$/.test(a.pin))) e.addresses = 'PIN must be 6 digits.'
   if (props.mode === 'prospect' && !v.assignedTo) e.assignedTo = 'Assigned To is mandatory.'
+  if (refId.value.trim()) { const p = referenceProblem(props.mode === 'member' ? db.clientById(props.clientId) : null, refId.value); if (p) e.referredBy = p }
   errors.value = e
   return !Object.keys(e).length
 }
@@ -62,6 +81,9 @@ function person() {
   v.pan = v.pan?.toUpperCase() || ''
   v.contacts = v.contacts.filter((c) => c.mobile); v.emails = v.emails.filter((x) => x.email); v.addresses = v.addresses.filter((a) => a.address || a.city)
   delete v.assignedTo
+  const rid = cleanClientId(refId.value)
+  if (rid && rid !== v.referredBy?.clientId) v.referredBy = { clientId: rid, at: now(), by: db.sessionUserId }
+  else if (!rid) delete v.referredBy
   return { ...v, key: 'p', language: v.language || '' }
 }
 function send() {
@@ -113,7 +135,7 @@ const addRow = (k, row, max) => { if (!max || f.value[k].length < max) f.value[k
           <div class="mb-2 text-base font-medium">Contact</div>
           <table class="w-full text-sm"><thead class="bg-surface-gray-2 text-ink-gray-6"><tr><th class="px-2 py-1.5 text-left font-normal">Contact Type</th><th class="px-2 text-left font-normal">Mobile No.</th><th class="px-2 text-center font-normal">Is WhatsApp Number</th><th /></tr></thead>
             <tbody><tr v-for="(r, i) in f.contacts" :key="r.id" class="border-b">
-              <td class="p-1"><select v-model="r.type" class="w-full rounded-4 border-outline-gray-2 py-1 text-sm"><option v-for="o in CONTACT_TYPES" :key="o">{{ o }}</option></select></td>
+              <td class="min-w-[130px] p-1"><DataSelect v-model="r.type" :options="CONTACT_TYPES" compact :clearable="false" /></td>
               <td class="p-1"><input v-model="r.mobile" maxlength="10" placeholder="10-digit mobile" class="w-full rounded-4 border-outline-gray-2 py-1 text-sm" /></td>
               <td class="p-1 text-center"><Checkbox v-model="r.is_whatsapp" /></td>
               <td class="w-8"><button v-if="f.contacts.length > 1" class="lucide-x size-3.5 text-ink-gray-5" @click="f.contacts.splice(i, 1)" /></td>
@@ -130,7 +152,7 @@ const addRow = (k, row, max) => { if (!max || f.value[k].length < max) f.value[k
         <section class="rounded-6 border bg-surface-base p-3">
           <div class="mb-2 text-base font-medium">Address</div>
           <div v-for="(r, i) in f.addresses" :key="r.id" class="mb-1 grid grid-cols-[110px_1fr_100px_70px_100px_80px_20px] gap-1.5">
-            <select v-model="r.type" class="rounded-4 border-outline-gray-2 py-1 text-sm"><option v-for="o in ADDRESS_TYPES" :key="o">{{ o }}</option></select>
+            <div class="w-36 shrink-0"><DataSelect v-model="r.type" :options="ADDRESS_TYPES" compact :clearable="false" /></div>
             <input v-model="r.address" placeholder="Address" class="rounded-4 border-outline-gray-2 py-1 text-sm" />
             <input v-model="r.city" placeholder="City" class="rounded-4 border-outline-gray-2 py-1 text-sm" />
             <input v-model="r.pin" placeholder="PIN" maxlength="6" class="rounded-4 border-outline-gray-2 py-1 text-sm" />
@@ -141,8 +163,15 @@ const addRow = (k, row, max) => { if (!max || f.value[k].length < max) f.value[k
           <button class="mt-1 text-sm text-ink-gray-7" @click="addRow('addresses', { type: 'Present', address: '', city: '', pin: '', state: '', country: 'India' }, 10)">+ Add Row</button>
           <p v-if="errors.addresses" class="mt-1 text-sm text-ink-red-7">{{ errors.addresses }}</p>
         </section>
-        <div v-if="mode === 'prospect'" class="ml-auto w-72">
-          <PersonSelect v-model="f.assignedTo" label="Assigned to" required :people="assignees" :users="db.users" :me-id="db.sessionUserId" :error="errors.assignedTo" />
+        <div class="flex flex-wrap items-start gap-4">
+          <div class="w-72" data-testid="pf-ref">
+            <FormControl v-model="refId" label="Referred by" placeholder="BA Code" autocomplete="off" spellcheck="false" :error="errors.referredBy" data-testid="pf-ref-input" @update:model-value="errors.referredBy = ''" />
+            <p v-if="refView && !errors.referredBy" class="mt-1 text-xs text-ink-gray-5" data-testid="pf-ref-who">{{ refView.visible ? refView.name : 'Not one of your clients' }}</p>
+          </div>
+          <div v-if="mode === 'prospect'" class="ml-auto w-72">
+            <PersonSelect v-model="f.assignedTo" label="Assigned to" required :people="assignees" :users="db.users" :me-id="db.sessionUserId" :error="errors.assignedTo" />
+            <p v-if="refFollowed" class="mt-0.5 text-xs text-ink-gray-5" data-testid="pf-ref-assigned">The IS of the client who referred them</p>
+          </div>
         </div>
       </div>
     </div>
@@ -163,7 +192,7 @@ const addRow = (k, row, max) => { if (!max || f.value[k].length < max) f.value[k
             </template>
             <span v-else class="text-sm text-ink-gray-5">{{ request.status === 'Pending' ? 'Waiting for another approver' : request.status }}</span>
           </template>
-          <Button v-else variant="solid" label="Send for Approval" @click="send" />
+          <Button v-else variant="solid" :label="needsApprover() ? 'Send for Approval' : mode === 'member' ? 'Add Member' : 'Add Prospect'" @click="send" />
         </div>
       </div>
     </template>

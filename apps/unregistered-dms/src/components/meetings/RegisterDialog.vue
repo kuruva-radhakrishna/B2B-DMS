@@ -11,6 +11,7 @@ import { Dialog, Button, TextInput, toast } from 'frappe-ui'
 import { groupEmails, registerPeople, regNameProblem, openSessions } from '@/services/meetings'
 import { wdDayMonth, clock12 } from '@mh/core-ui/meet/bulk.js'
 import { meetRange, meetAt } from '@mh/core-ui/meet/time.js'
+import DataSelect from '@mh/core-ui/components/DataSelect.vue'
 
 const props = defineProps({
   client: { type: Object, required: true },
@@ -44,6 +45,11 @@ function optionsFor(key) {
     groups.get(x.memberKey).options.push({ value: x.email, label: other ? `${x.email} – Used for ${other.name}` : x.email, disabled: !!other })
   }
   return [...groups.values()]
+}
+// one flat list for the dropdown; whose email it is shows under it when more than one person has emails
+const emailChoices = (key) => {
+  const groups = optionsFor(key)
+  return groups.flatMap((g) => g.options.map((o) => ({ ...o, description: groups.length > 1 ? g.label : undefined })))
 }
 const hasEmails = computed(() => groupEmails(props.client).length > 0)
 const pendingOf = (key) => props.people.find((p) => p.key === key)?.pendingEmail || ''
@@ -104,7 +110,6 @@ async function submit() {
 }
 const remove = (row) => { form.value = form.value.filter((r) => r !== row); if (!form.value.length) open.value = false }
 const closes = computed(() => meetAt(props.meet.registrationClosesAt || props.meet.start))
-const SELECT = 'h-10 w-full min-w-0 text-ellipsis rounded-4 border bg-surface-gray-2 py-0 pl-2.5 pr-8 text-base leading-5 text-ink-gray-8 focus:border-outline-gray-4 focus:bg-surface-base focus:outline-none focus:ring-2 focus:ring-outline-gray-3 sm:h-8'
 </script>
 <template>
   <Dialog v-model:open="open" title="Register for Zoom" :size="several ? '3xl' : 'lg'">
@@ -115,9 +120,7 @@ const SELECT = 'h-10 w-full min-w-0 text-ellipsis rounded-4 border bg-surface-gr
       </div>
       <label v-if="pickDate" class="block">
         <span class="mb-1 block text-sm text-ink-gray-7">Date (one session of this recurring meet)</span>
-        <select v-model="sessionId" :class="[SELECT, 'border-outline-gray-2']" data-testid="register-session">
-          <option v-for="m in sessions" :key="m.meetId" :value="m.meetId">{{ dateOf(m) }}</option>
-        </select>
+        <DataSelect v-model="sessionId" :clearable="false" :options="sessions.map((m) => ({ value: m.meetId, label: dateOf(m) }))" data-testid="register-session" />
       </label>
       <p v-else-if="meet.registration === 'all' && sessions.length > 1" class="text-sm text-ink-gray-7" data-testid="register-all-sessions">One registration covers all {{ sessions.length }} upcoming dates: {{ sessions.map((m) => wdDayMonth(m.start)).join(', ') }}.</p>
 
@@ -143,12 +146,7 @@ const SELECT = 'h-10 w-full min-w-0 text-ellipsis rounded-4 border bg-surface-gr
         </div>
         <label class="block min-w-0">
           <span class="mb-1 block text-sm text-ink-gray-7">Email</span>
-          <select v-model="form[0].email" :class="[SELECT, form[0].err.email ? 'border-outline-red-3' : 'border-outline-gray-2']" :aria-invalid="!!form[0].err.email" data-testid="register-email">
-            <option value="" disabled>Pick an email</option>
-            <optgroup v-for="g in optionsFor(form[0].key)" :key="g.label" :label="g.label">
-              <option v-for="o in g.options" :key="o.value" :value="o.value" :disabled="o.disabled">{{ o.label }}</option>
-            </optgroup>
-          </select>
+          <DataSelect v-model="form[0].email" :clearable="false" placeholder="Pick an email" :options="emailChoices(form[0].key)" :error="!!form[0].err.email" :aria-invalid="!!form[0].err.email" data-testid="register-email" />
           <span v-if="form[0].err.email" class="mt-1 block text-sm text-ink-red-7" role="alert" data-testid="register-email-error">{{ form[0].err.email }}</span>
         </label>
         <p class="text-sm text-ink-gray-6">Zoom creates a personal link for this email. One email can be used for one person in a meet.</p>
@@ -163,12 +161,7 @@ const SELECT = 'h-10 w-full min-w-0 text-ellipsis rounded-4 border bg-surface-gr
           <div class="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_1.6fr_2.5rem]">
             <TextInput v-model="row.firstName" size="md" maxlength="60" autocomplete="off" :aria-label="`First name of ${row.name}`" :aria-invalid="!!row.err.firstName" :data-testid="`register-first-${row.key}`" />
             <TextInput v-model="row.lastName" size="md" maxlength="60" autocomplete="off" :aria-label="`Last name of ${row.name}`" :aria-invalid="!!row.err.lastName" :data-testid="`register-last-${row.key}`" />
-            <select v-model="row.email" class="col-span-2 sm:col-span-1" :class="[SELECT, row.err.email || twice(row) ? 'border-outline-red-3' : 'border-outline-gray-2']" :aria-label="`Email for ${row.name}`" :data-testid="`register-email-${row.key}`">
-              <option value="" disabled>Pick an email</option>
-              <optgroup v-for="g in optionsFor(row.key)" :key="g.label" :label="g.label">
-                <option v-for="o in g.options" :key="o.value" :value="o.value" :disabled="o.disabled">{{ o.label }}</option>
-              </optgroup>
-            </select>
+            <div class="col-span-2 min-w-0 sm:col-span-1"><DataSelect v-model="row.email" :clearable="false" placeholder="Pick an email" :options="emailChoices(row.key)" :error="!!(row.err.email || twice(row))" :aria-label="`Email for ${row.name}`" :data-testid="`register-email-${row.key}`" /></div>
             <Button type="button" variant="ghost" icon="lucide-x" class="hidden sm:inline-flex" :aria-label="`Remove ${row.name}`" :title="`Remove ${row.name}`" @click="remove(row)" />
           </div>
           <p v-if="row.err.firstName || row.err.lastName || row.err.email || row.err.row || twice(row)" class="mt-1 text-sm text-ink-red-7" role="alert" :data-testid="`register-row-error-${row.key}`">{{ row.err.firstName || row.err.lastName || (twice(row) ? 'Used twice' : row.err.email) || row.err.row }}</p>

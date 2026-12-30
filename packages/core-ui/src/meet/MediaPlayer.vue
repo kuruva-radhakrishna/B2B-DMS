@@ -3,6 +3,7 @@
 // the same controls in a video frame with full screen for video. The short-lived playback link is asked for on the first
 // play (`load`), so the website checks access and logs the play first. Download only when `canDownload` (Admin, MEET-02).
 import { ref, computed, onBeforeUnmount } from 'vue'
+import DataSelect from '@mh/core-ui/components/DataSelect.vue'
 
 const props = defineProps({
   mediaType: { type: String, default: 'audio' }, // audio | video
@@ -62,9 +63,7 @@ onBeforeUnmount(() => el.value?.pause())
       </button>
       <input type="range" min="0" :max="len || 0" step="0.1" :value="cur" class="h-1 min-w-0 flex-1 accent-current" :style="{ '--p': `${pct}%` }" aria-label="Seek" :disabled="!src" @input="seek" />
       <span class="shrink-0 text-xs tabular-nums text-ink-gray-7" data-testid="media-time">{{ t(cur) }} / {{ t(len) }}</span>
-      <select class="h-7 shrink-0 rounded-4 border-0 bg-surface-gray-2 py-0 pl-1.5 pr-6 text-xs text-ink-gray-8" aria-label="Playback speed" :value="rate" @change="setRate(Number($event.target.value))">
-        <option v-for="r in RATES" :key="r" :value="r">{{ r }}×</option>
-      </select>
+      <div class="w-[76px] shrink-0"><DataSelect :model-value="rate" compact :clearable="false" :options="RATES.map((r) => ({ value: r, label: `${r}×` }))" aria-label="Playback speed" @update:model-value="setRate" /></div>
       <button v-if="mediaType === 'video' && src" type="button" class="lucide-maximize size-4 shrink-0 text-ink-gray-7 hover:text-ink-gray-9" aria-label="Full screen" @click="full" />
       <button v-if="canDownload" type="button" class="lucide-download size-4 shrink-0 text-ink-gray-7 hover:text-ink-gray-9" aria-label="Download" data-testid="media-download" @click="download" />
     </div>

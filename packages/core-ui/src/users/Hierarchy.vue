@@ -6,6 +6,7 @@
 import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
 import { Dialog, Dropdown, Button, FormControl, TextInput, toast } from 'frappe-ui'
 import { RANK_LABEL, RANK_LEVEL, typeLabel, managerOptions, teamIdOf, teamLabel, liveTeamIds } from './rules.js'
+import DataSelect from '@mh/core-ui/components/DataSelect.vue'
 
 const props = defineProps({ um: { type: Object, required: true }, db: { type: Object, required: true } })
 const emit = defineEmits(['open-user', 'add-under'])
@@ -112,6 +113,7 @@ async function setZoom(z, cx, cy) {
 }
 const nextStep = (dir) => (dir > 0 ? STEPS.find((s) => s > zoom.value + 0.001) : [...STEPS].reverse().find((s) => s < zoom.value - 0.001))
 const percent = (z) => Math.round(z * 100)
+const zoomOptions = computed(() => (STEPS.includes(zoom.value) ? STEPS : [zoom.value, ...STEPS]).map((z) => ({ value: z, label: `${percent(z)}%` })))
 
 // only Ctrl / Cmd + wheel zooms: the movement is added up and each ~100 px moves one preset. A plain wheel scrolls.
 let wheelSum = 0; let wheelAt = 0
@@ -212,10 +214,7 @@ const menu = (u) => [
         <template v-if="view === 'chart'">
           <Button size="sm" label="Fit" data-testid="tree-fit" @click="fit" />
           <Button size="sm" icon="lucide-zoom-out" label="Zoom out" :disabled="!nextStep(-1)" data-testid="tree-zoom-out" @click="setZoom(nextStep(-1))" />
-          <select class="h-7 w-[84px] rounded-4 border-0 bg-surface-gray-2 py-0 pl-2 pr-6 text-sm tabular text-ink-gray-8" aria-label="Zoom level" data-testid="tree-zoom" :value="zoom" @change="setZoom(Number($event.target.value))">
-            <option v-if="!STEPS.includes(zoom)" :value="zoom">{{ percent(zoom) }}%</option>
-            <option v-for="s in STEPS" :key="s" :value="s">{{ percent(s) }}%</option>
-          </select>
+          <div class="w-[88px] tabular"><DataSelect :model-value="zoom" compact :clearable="false" :options="zoomOptions" aria-label="Zoom level" data-testid="tree-zoom" @update:model-value="setZoom" /></div>
           <Button size="sm" icon="lucide-zoom-in" label="Zoom in" :disabled="!nextStep(1)" data-testid="tree-zoom-in" @click="setZoom(nextStep(1))" />
         </template>
         <Button size="sm" :icon-left="view === 'chart' ? 'lucide-list' : 'lucide-network'" :label="view === 'chart' ? 'List view' : 'Chart view'" data-testid="tree-view" @click="view = view === 'chart' ? 'list' : 'chart'" />

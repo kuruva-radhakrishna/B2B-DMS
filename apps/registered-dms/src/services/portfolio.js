@@ -226,7 +226,7 @@ export function clockLine(c, t = now()) {
 }
 
 // Product Training meets the BA attended: the product comes from the meet's own tag, else from its topic.
-const TOPIC_PRODUCT = [['Stocks', /\b(stocks?|equity shares)\b/i], ['MF SIF', /\bSIF\b/i], ['MF Gift City', /gift city/i], ['MF Debt', /\bdebt\b/i], ['MF Equity', /\b(equity|hybrid)\b/i], ['FD', /\bFDs?\b|fixed deposit/i], ['NCD', /\bNCDs?\b/i], ['RBI Bond', /RBI bond/i], ['Capital Gain Bond', /capital gain/i], ['AIF', /\bAIFs?\b/i], ['PMS', /\bPMS\b/i], ['Secondary Bonds', /secondary bond/i], ['Insurance GI', /general insurance|\bGI\b/i], ['Insurance HI', /health insurance|\bHI\b/], ['Insurance LI', /life insurance|\bLI\b/]]
+const TOPIC_PRODUCT = [['Stocks', /\b(stocks?|equity shares)\b/i], ['MF SIF', /\bSIF\b/i], ['MF Gift City', /gift city/i], ['MF Debt', /\bdebt\b/i], ['MF Equity', /\b(equity|hybrid)\b/i], ['FD', /\bFDs?\b|fixed deposit/i], ['NCD', /\bNCDs?\b/i], ['RBI Bond', /RBI bond/i], ['Capital Gain Bond', /capital gain/i], ['AIF', /\bAIFs?\b/i], ['PMS', /\bPMS\b/i], ['Secondary Bond', /secondary bond/i], ['General Ins.', /general insurance|\bGI\b/i], ['Health Ins.', /health insurance|\bHI\b/], ['Life Ins.', /life insurance|\bLI\b/]]
 function trainingsOf(c, t) {
   const out = []
   for (const i of db().meetInvites || []) {

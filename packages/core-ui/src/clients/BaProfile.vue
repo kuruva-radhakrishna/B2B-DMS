@@ -4,6 +4,7 @@
 import { ref, computed, watch } from 'vue'
 import { Button } from 'frappe-ui'
 import { profileDraft, BA_PROFILES, RATINGS, PRACTICE_TYPES, CLIENT_SEGMENTS, REGISTERED_BROKERS, INSURANCE_TYPES, PITCH_GAPS, REQUESTED_ACTIONS, PAIN_POINTS, MATRIX_FIELDS } from './baProfile.js'
+import DataSelect from '@mh/core-ui/components/DataSelect.vue'
 
 const props = defineProps({ client: Object, disabled: Boolean })
 const emit = defineEmits(['save'])
@@ -42,11 +43,11 @@ const chipGroups = [['pitchGaps', 'Product Gaps / Pitch Focus', PITCH_GAPS], ['r
       <div class="text-base font-medium text-ink-gray-8">Practice Scale &amp; Priority</div>
       <div class="grid grid-cols-1 gap-x-4 gap-y-3 min-[480px]:grid-cols-2 sm:grid-cols-3">
         <label class="block"><span class="mb-1 block text-sm text-ink-gray-6">Priority / Rating</span>
-          <select v-model="draft.rating" :disabled="disabled" :class="input"><option value="">Select Rating</option><option v-for="r in RATINGS" :key="r" :value="r">{{ r }} Star</option></select></label>
+          <DataSelect v-model="draft.rating" :disabled="disabled" placeholder="Select Rating" :options="RATINGS.map((r) => ({ value: r, label: `${r} Star` }))" /></label>
         <label class="block"><span class="mb-1 block text-sm text-ink-gray-6">Experience (Yrs / Mos)</span>
           <input v-model="draft.baProfile.yearsExp" :disabled="disabled" :class="input" placeholder="e.g. 5 Years / Not BA" /></label>
         <label class="block"><span class="mb-1 block text-sm text-ink-gray-6">Practice Type</span>
-          <select v-model="draft.baProfile.practiceType" :disabled="disabled" :class="input"><option value="">Select Practice Type</option><option v-for="o in PRACTICE_TYPES" :key="o">{{ o }}</option></select></label>
+          <DataSelect v-model="draft.baProfile.practiceType" :disabled="disabled" placeholder="Select Practice Type" :options="PRACTICE_TYPES" /></label>
         <label class="block"><span class="mb-1 block text-sm text-ink-gray-6">Existing Practice AUM</span>
           <input v-model="draft.baProfile.practiceAum" :disabled="disabled" :class="input" placeholder="e.g. ₹5 Cr / ₹60 Lakh" /></label>
         <label class="block"><span class="mb-1 block text-sm text-ink-gray-6">No. of Clients</span>
@@ -64,7 +65,7 @@ const chipGroups = [['pitchGaps', 'Product Gaps / Pitch Focus', PITCH_GAPS], ['r
       <div class="text-base font-medium text-ink-gray-8">Current Product &amp; Channel Matrix (Client vs Personal)</div>
       <div class="grid grid-cols-1 gap-x-4 gap-y-3 min-[480px]:grid-cols-2 sm:grid-cols-3">
         <label v-for="[key, label, options] in MATRIX_FIELDS" :key="key" class="block"><span class="mb-1 block text-sm text-ink-gray-6">{{ label }}</span>
-          <select v-model="draft.baProfile[key]" :disabled="disabled" :class="input"><option value="">Select</option><option v-for="o in options" :key="o">{{ o }}</option></select></label>
+          <DataSelect v-model="draft.baProfile[key]" :disabled="disabled" :options="options" /></label>
         <div>
           <div class="mb-1 text-sm text-ink-gray-6">Insurance</div>
           <div class="flex h-[34px] items-center gap-1.5">
@@ -90,7 +91,7 @@ const chipGroups = [['pitchGaps', 'Product Gaps / Pitch Focus', PITCH_GAPS], ['r
       </div>
       <div class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-3">
         <label class="block"><span class="mb-1 block text-sm text-ink-gray-6">Current Broker Pain Point</span>
-          <select v-model="draft.baProfile.brokerPainPoint" :disabled="disabled" :class="input"><option value="">Select</option><option v-for="o in PAIN_POINTS" :key="o">{{ o }}</option></select></label>
+          <DataSelect v-model="draft.baProfile.brokerPainPoint" :disabled="disabled" :options="PAIN_POINTS" /></label>
         <label class="block sm:col-span-2"><span class="mb-1 block text-sm text-ink-gray-6">Meeting Remarks / Discovery Notes</span>
           <textarea v-model="draft.baProfile.remarks" rows="2" :disabled="disabled" :class="input" placeholder="Summary of current business, client base, product gaps, and next steps..." /></label>
       </div>

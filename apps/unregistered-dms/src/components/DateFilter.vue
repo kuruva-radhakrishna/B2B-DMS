@@ -6,6 +6,7 @@
 // Value: { from, to, label } in ms (from = start of day, to = end of day), or undefined for "All time".
 import { ref, computed } from 'vue'
 import { Button, Popover } from 'frappe-ui'
+import DataSelect from '@mh/core-ui/components/DataSelect.vue'
 
 // `presets`: the list's own ranges (key: [label, () => [from, to]]) instead of the standard ones; `future`: dates after today allowed (e.g. Upcoming Event)
 const props = defineProps({ label: { type: String, default: 'Date' }, presets: { type: Object, default: null }, future: Boolean })
@@ -26,6 +27,8 @@ const STANDARD = {
   thisYear: ['This year', () => [new Date(new Date().getFullYear(), 0, 1).getTime(), eod(Date.now())]],
 }
 const RANGES = computed(() => props.presets || STANDARD)
+
+const rangeOptions = computed(() => [{ value: 'all', label: 'All time' }, ...Object.entries(RANGES.value).map(([value, r]) => ({ value, label: r[0] })), { value: 'custom', label: 'Custom' }])
 
 const iso = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 const parse = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).getTime() }
@@ -75,11 +78,7 @@ const buttonText = computed(() => (model.value ? `${props.label}: ${model.value.
         <div class="mb-3 text-sm font-medium text-ink-gray-8">{{ label }}</div>
 
         <label class="block text-xs text-ink-gray-5" for="df-range">Range</label>
-        <select id="df-range" v-model="range" class="mt-1 block h-7 w-full rounded-4 border-outline-gray-2 bg-surface-gray-2 py-0 pl-2 pr-7 text-base text-ink-gray-8 focus:border-outline-gray-4 focus:ring-0" @change="onRange">
-          <option value="all">All time</option>
-          <option v-for="(r, k) in RANGES" :key="k" :value="k">{{ r[0] }}</option>
-          <option value="custom">Custom</option>
-        </select>
+        <div class="mt-1"><DataSelect id="df-range" :model-value="range" compact :clearable="false" :options="rangeOptions" @update:model-value="(v) => { range = v; onRange() }" /></div>
 
         <div class="mt-3 grid grid-cols-2 gap-2">
           <div>

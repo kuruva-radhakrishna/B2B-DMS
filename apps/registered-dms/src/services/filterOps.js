@@ -3,25 +3,48 @@
 //   date   - timestamps            -> Equals / Not equals / Is / > / < / >= / <= / Between / Timespan
 //   number - numbers               -> Equals / Not equals / Like / Not like / In / Not in / Is / < / > / <= / >=
 //   select - few distinct values   -> Equals / Not equals / In / Not in / Is
+//   list   - lists ("A, B")        -> In / Not in (by item) / Like / Not like / Is
 //   text   - anything else         -> Equals / Not equals / Like / Not like / In / Not in / Is
+// Equals / Not equals / In / Not in pick from the values in the column (describeFields -> values).
 import { fmtDateTime } from '@/utils/format'
 
 const isTs = (v) => typeof v === 'number' && v > 978307200000 && v < 4102444800000 // 2001..2100 in ms
 const isEmpty = (v) => v == null || v === '' || v === '-' || v === '—' || (Array.isArray(v) && !v.length)
 
-/** Work out each field's type (and pick-list options) from the rows. */
+// A column of lists (an array, or text like "RBI Bond, MF Debt" in most rows) is filtered by its items (type 'list').
+const parts = (v) => (Array.isArray(v) ? v : String(v ?? '').split(',')).map((s) => String(s).trim()).filter((s) => !isEmpty(s))
+const looksLikeList = (vals) => vals.some(Array.isArray) || (vals.every((v) => typeof v === 'string') && vals.filter((v) => v.includes(', ')).length >= Math.max(2, vals.length * 0.2))
+const MAX_VALUES = 2000 // the value picker is searchable; beyond this the most common values are offered
+/** The values a filter can pick from: what is in the column of the list (30 Dec 2026), most used first when there are many. */
+function columnValues(vals, list) {
+  const count = new Map()
+  for (const v of vals) for (const x of list ? parts(v) : [typeof v === 'number' ? String(v) : String(v).trim()]) if (!isEmpty(x)) count.set(x, (count.get(x) || 0) + 1)
+  let out = [...count.keys()]
+  if (out.length > MAX_VALUES) out = out.sort((a, b) => count.get(b) - count.get(a)).slice(0, MAX_VALUES)
+  const num = vals.every((v) => typeof v === 'number')
+  return out.sort((a, b) => (num ? Number(a) - Number(b) : a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' })))
+}
+
+// Lists mask phone numbers and emails, and IDs (PAN, ARN ...) are never shown in full: such a column offers no values,
+// only the text box (the row holds the full value; the list masks it when it shows it).
+const PRIVATE_KEY = /mobile|phone|whatsapp|email|pan\b|arn|passport|aadhaar|account/i
+const PHONE = /^\+?[\d\s()-]{8,}$/
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const isPrivate = (f, vals) => PRIVATE_KEY.test(`${f.key} ${f.label || ''}`) || vals.some((v) => typeof v === 'string' && (EMAIL.test(v.trim()) || (PHONE.test(v.trim()) && v.replace(/\D/g, '').length >= 10)))
+
+/** Work out each field's type, and the values in its column (the pick-list of Equals / In), from the rows. */
 export function describeFields(fields, rows) {
   return fields.map((f) => {
     if (f.type) return f
     const vals = rows.map((r) => r[f.key]).filter((v) => !isEmpty(v))
-    if (!vals.length) return { ...f, type: 'text' }
+    if (!vals.length) return { ...f, type: 'text', values: [] }
+    if (!vals.every(isTs) && isPrivate(f, vals)) return { ...f, type: 'text', values: [] }
     if (vals.every(isTs)) return { ...f, type: 'date' }
-    if (vals.every((v) => typeof v === 'number')) return { ...f, type: 'number' }
-    if (vals.every((v) => typeof v === 'string')) {
-      const distinct = [...new Set(vals)]
-      if (distinct.length <= 15 && distinct.length < Math.max(4, vals.length * 0.6) && distinct.every((s) => s.length <= 40)) return { ...f, type: 'select', options: distinct.sort() }
-    }
-    return { ...f, type: 'text' }
+    if (vals.every((v) => typeof v === 'number')) return { ...f, type: 'number', values: columnValues(vals, false) }
+    if (looksLikeList(vals)) return { ...f, type: 'list', values: columnValues(vals, true) }
+    const values = columnValues(vals, false)
+    if (vals.every((v) => typeof v === 'string') && values.length <= 15 && values.length < Math.max(4, vals.length * 0.6) && values.every((s) => s.length <= 40)) return { ...f, type: 'select', options: values, values }
+    return { ...f, type: 'text', values }
   })
 }
 
@@ -30,12 +53,15 @@ export const OPERATORS = {
   text: [O('Equals'), O('Not equals'), O('Like'), O('Not like'), O('In'), O('Not in'), O('Is')],
   number: [O('Equals'), O('Not equals'), O('Like'), O('Not like'), O('In'), O('Not in'), O('Is'), O('<'), O('>'), O('<='), O('>=')],
   select: [O('Equals'), O('Not equals'), O('In'), O('Not in'), O('Is')],
+  list: [O('In'), O('Not in'), O('Like'), O('Not like'), O('Is')],
   date: [O('Equals'), O('Not equals'), O('Is'), O('>'), O('<'), O('>='), O('<='), O('Between'), O('Timespan')],
 }
-export const defaultOperator = (type) => (type === 'select' || type === 'number' ? 'equals' : type === 'date' ? 'between' : 'like')
+export const defaultOperator = (type) => (type === 'select' || type === 'number' ? 'equals' : type === 'date' ? 'between' : type === 'list' ? 'in' : 'like')
+/** Equals / Not equals / In / Not in pick from the column's values (when it has any). */
+export const picksValues = (field, op) => ['equals', 'not equals', 'in', 'not in'].includes(op) && field.type !== 'date' && (field.values?.length > 0)
 export function defaultValue(field, op) {
   if (op === 'is') return 'set'
-  if (field.type === 'select' && (op === 'in' || op === 'not in')) return []
+  if (op === 'in' || op === 'not in') return picksValues(field, op) ? [] : ''
   if (field.type === 'select') return field.options?.[0] ?? ''
   if (op === 'timespan') return 'this month'
   if (field.type === 'date') return op === 'between' ? [] : ''
@@ -111,6 +137,11 @@ export function matches(raw, f, type) {
     if (isNaN(v)) return true
     if (isEmpty(raw) || isNaN(n)) return op === 'not equals'
     return { equals: n === v, 'not equals': n !== v, '<': n < v, '>': n > v, '<=': n <= v, '>=': n >= v }[op]
+  }
+  if (type === 'list') {
+    const items = parts(raw).map((s) => s.toLowerCase())
+    if (op === 'in') return items.some((x) => list(f.value).includes(x))
+    if (op === 'not in') return !items.some((x) => list(f.value).includes(x))
   }
   const cell = shown(raw).toLowerCase()
   if (op === 'equals') return cell === String(f.value).trim().toLowerCase()

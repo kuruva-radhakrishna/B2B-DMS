@@ -27,6 +27,16 @@ async function wizardTopic(page, text) {
 }
 const SIM = `http://127.0.0.1:${env.MEET_SIM_PORT}`
 const DAY = 86400000
+// dropdowns are frappe-ui Select (not <select>): the trigger shows the picked label, the options appear when it is opened
+const ddValue = async (page, id) => { const t = (await page.locator(`[data-testid=${id}]`).innerText()).trim(); return t === 'Pick an email' ? '' : t.replace(/^\+91 /, '') }
+const ddPick = async (page, id, text) => { await page.locator(`[data-testid=${id}]`).click(); await sleep(300); await page.getByRole('option').filter({ hasText: text }).first().click(); await sleep(300) }
+// { v: the value (label without "+91 " or the "– Used for …" note), t: label, off: can't be picked, g: whose it is }
+const ddOptions = async (page, id) => {
+  await page.locator(`[data-testid=${id}]`).click(); await sleep(300)
+  const out = await page.getByRole('option').evaluateAll((els) => els.map((e) => { const [t = '', g = ''] = e.innerText.split('\n').map((x) => x.trim()).filter(Boolean); return { v: t.split(' – ')[0].replace(/^\+91 /, ''), t, off: e.hasAttribute('data-disabled'), g } }))
+  await page.keyboard.press('Escape'); await sleep(300)
+  return out
+}
 const shot = (page, name) => page.screenshot({ path: `${SHOTS}/meet_${name}.png` })
 const as = (role, extra = {}) => ({ 'x-actor-role': role, 'x-actor': `QA ${role}`, ...extra })
 /** The meeting service through a website's proxy (that website's key is added by Vite). */
@@ -1430,9 +1440,9 @@ if (PHASE >= 2) {
   await pIS.locator(`[data-testid=bulk-register-${a8}]`).click(); await sleep(500)
   const dlg8 = pIS.locator('[data-testid=register-dialog]')
   const form8 = await pIS.getByRole('dialog').filter({ has: dlg8 }).innerText().catch(() => '')
-  const optsOf = () => pIS.locator('[data-testid=register-email] option').evaluateAll((els) => els.filter((e) => e.value).map((e) => ({ v: e.value, t: e.textContent.trim(), off: e.disabled, group: e.parentElement?.label || '' })))
+  const optsOf = () => ddOptions(pIS, 'register-email')
   const pre = { first: await pIS.locator('[data-testid=register-first] input, input[data-testid=register-first]').first().inputValue(), last: await pIS.locator('[data-testid=register-last] input, input[data-testid=register-last]').first().inputValue(),
-    firstOff: await pIS.locator('[data-testid=register-first] input, input[data-testid=register-first]').first().isDisabled(), email: await pIS.locator('[data-testid=register-email]').inputValue(),
+    firstOff: await pIS.locator('[data-testid=register-first] input, input[data-testid=register-first]').first().isDisabled(), email: await ddValue(pIS, 'register-email'),
     typing: await dlg8.locator('input[type=email], [data-testid=register-email] input').count(), mobile: /mobile|phone/i.test(form8) + (await dlg8.locator('input[type=tel]').count()) }
   await shot(pIS, 'v3_08_prefilled')
   await pIS.locator('[data-testid=register-save]').click(); await sleep(2200)
@@ -1449,7 +1459,7 @@ if (PHASE >= 2) {
   await inPage(pIS, (db, S, cid, k, mail) => { const m = db.clientById(cid).members.find((x) => x.key === k); m.emails = [{ id: 'v3-own', type: 'Personal', email: mail }] }, g8.id, b8, own8)
   await pIS.getByRole('dialog').filter({ has: dlg8 }).getByRole('button', { name: 'Cancel' }).click().catch(() => {}); await sleep(400)
   await pIS.locator(`[data-testid=bulk-register-${b8}]`).click(); await sleep(500)
-  const pickB = await pIS.locator('[data-testid=register-email]').inputValue().catch(() => '')
+  const pickB = await ddValue(pIS, 'register-email').catch(() => '')
   await pIS.locator('[data-testid=register-save]').click(); await sleep(2200)
   const st8b = await pIS.locator(`[data-testid=bulk-status-${b8}]`).innerText()
   await pIS.evaluate(() => window.__qa.flush())
@@ -1613,12 +1623,12 @@ if (PHASE >= 2) {
   await go(pIS, P, `/record/${c3.id}?tab=events&event=${one13}`, 2000); await closePanel3(pIS)
   await pIS.locator('[data-testid=meet-send-client]').click(); await sleep(800)
   const lbl = async () => (await pIS.locator('[data-testid=send-link-send]').innerText()).trim()
-  const opts13 = await pIS.evaluate((k) => ({ wa: [...document.querySelectorAll(`[data-testid=send-link-to-${k}-wa] option`)].map((o) => o.value), email: [...document.querySelectorAll(`[data-testid=send-link-to-${k}-email] option`)].map((o) => o.value) }), c3.key)
+  const opts13 = { wa: (await ddOptions(pIS, `send-link-to-${c3.key}-wa`)).map((o) => o.v), email: (await ddOptions(pIS, `send-link-to-${c3.key}-email`)).map((o) => o.v) }
   const typed13 = await pIS.locator('[data-testid=send-link-form] textarea, [data-testid=send-link-form] input[type=text], [data-testid=send-link-form] input:not([type])').count()
   const labels = [await lbl()]
   await pIS.locator(`[data-testid=send-link-ch-${c3.key}-email]`).click(); await sleep(200); labels.push(await lbl())
-  await pIS.locator(`[data-testid=send-link-to-${c3.key}-wa]`).selectOption('9000011122')
-  await pIS.locator(`[data-testid=send-link-to-${c3.key}-email]`).selectOption('qa.second.mail@examplemail.in')
+  await ddPick(pIS, `send-link-to-${c3.key}-wa`, '9000011122')
+  await ddPick(pIS, `send-link-to-${c3.key}-email`, 'qa.second.mail@examplemail.in')
   await shot(pIS, 'v3_13_send_link')
   await pIS.locator('[data-testid=send-link-send]').click(); await sleep(1200)
   const closed = !(await pIS.locator('[data-testid=send-link-form]').isVisible().catch(() => false))
@@ -1634,8 +1644,8 @@ if (PHASE >= 2) {
   await go(pIS, P, `/record/${c3.id}?tab=events&event=${one13}`, 2000); await closePanel3(pIS)
   const again14 = await pIS.locator('[data-testid=meet-send-client]').innerText().catch(() => '')
   await pIS.locator('[data-testid=meet-send-client]').click(); await sleep(800)
-  const pre14 = { wa: await pIS.locator(`[data-testid=send-link-to-${c3.key}-wa]`).inputValue(), email: await pIS.locator(`[data-testid=send-link-to-${c3.key}-email]`).inputValue(), lastWa: await pIS.locator(`[data-testid=send-link-last-${c3.key}-wa]`).innerText().catch(() => ''), lastEm: await pIS.locator(`[data-testid=send-link-last-${c3.key}-email]`).innerText().catch(() => ''), label: await lbl() }
-  await pIS.locator(`[data-testid=send-link-to-${c3.key}-wa]`).selectOption(c3b.first)
+  const pre14 = { wa: await ddValue(pIS, `send-link-to-${c3.key}-wa`), email: await ddValue(pIS, `send-link-to-${c3.key}-email`), lastWa: await pIS.locator(`[data-testid=send-link-last-${c3.key}-wa]`).innerText().catch(() => ''), lastEm: await pIS.locator(`[data-testid=send-link-last-${c3.key}-email]`).innerText().catch(() => ''), label: await lbl() }
+  await ddPick(pIS, `send-link-to-${c3.key}-wa`, c3b.first)
   await pIS.locator(`[data-testid=send-link-ch-${c3.key}-email]`).click(); await sleep(200)
   await shot(pIS, 'v3_14_send_again')
   await pIS.locator('[data-testid=send-link-send]').click(); await sleep(1500)
@@ -2308,7 +2318,7 @@ if (PHASE >= 2) {
   const refresh = async () => { for (const pg of [pA, pIS]) await inPage(pg, async (db, S) => S('meetings').refreshMeets()) }
   const inpOf = (id) => pIS.locator(`[data-testid=${id}] input, input[data-testid=${id}]`).first()
   const dlgOf = () => pIS.getByRole('dialog').filter({ has: pIS.locator('[data-testid=register-dialog]') })
-  const optsOf = (id) => pIS.locator(`[data-testid=${id}] option`).evaluateAll((els) => els.filter((e) => e.value).map((e) => ({ v: e.value, t: e.textContent.trim(), off: e.disabled, g: e.parentElement?.label || '' })))
+  const optsOf = (id) => ddOptions(pIS, id)
   const v4m = (await meetP('POST', '/meet/bulk', { ...simBody(bm('QA V4 meet', Date.now() + 3 * DAY + 2 * H)), schedule: [] }, 'Admin')).data
   await refresh()
   // a group of John's: three people, two approved emails each (V4 §8: 6 emails in the list)
@@ -2336,7 +2346,7 @@ if (PHASE >= 2) {
   await pIS.locator(`[data-testid=bulk-register-${k0}]`).click(); await sleep(600)
   const text1 = await dlgOf().innerText().catch(() => '')
   const opts1 = await optsOf('register-email').catch(() => [])
-  const pre1 = { first: await inpOf('register-first').inputValue().catch(() => ''), last: await inpOf('register-last').inputValue().catch(() => ''), email: await pIS.locator('[data-testid=register-email]').inputValue().catch(() => '') }
+  const pre1 = { first: await inpOf('register-first').inputValue().catch(() => ''), last: await inpOf('register-last').inputValue().catch(() => ''), email: await ddValue(pIS, 'register-email').catch(() => '') }
   const typing1 = await dlgOf().locator('input[type=email]').count(); const mobile1 = /mobile|phone/i.test(text1) || (await dlgOf().locator('input[type=tel]').count()) > 0
   await inpOf('register-first').fill('')
   await pIS.locator('[data-testid=register-save]').click(); await sleep(300)
@@ -2357,7 +2367,7 @@ if (PHASE >= 2) {
   await pIS.locator(`[data-testid=bulk-register-${k1}]`).click(); await sleep(600)
   const opts2 = await optsOf('register-email').catch(() => [])
   const used2 = opts2.find((o) => o.v === saved1.email)
-  const pre2 = await pIS.locator('[data-testid=register-email]').inputValue().catch(() => '')
+  const pre2 = await ddValue(pIS, 'register-email').catch(() => '')
   await shot(pIS, 'v4_02_used_for')
   await dlgOf().getByRole('button', { name: 'Cancel' }).click().catch(() => {}); await sleep(400)
   check(results, 'V4-02 email used for another person', !!used2 && used2.off && used2.t === `${saved1.email} – Used for ${g.full[0]}` && pre2 === g.emails[1][0] && opts2.filter((o) => !o.off).length === 5,
@@ -2368,12 +2378,12 @@ if (PHASE >= 2) {
   await pIS.locator(`[data-testid=bulk-pick-${k1}]`).click(); await pIS.locator(`[data-testid=bulk-pick-${k2}]`).click(); await sleep(200)
   const selLabel = await pIS.locator('[data-testid=bulk-register-selected]').innerText().catch(() => '')
   await pIS.locator('[data-testid=bulk-register-selected]').click(); await sleep(600)
-  await pIS.locator(`[data-testid=register-email-${k2}]`).selectOption(g.emails[1][0]); await sleep(200)
+  await ddPick(pIS, `register-email-${k2}`, g.emails[1][0])
   const twice = [await pIS.locator(`[data-testid=register-row-error-${k1}]`).innerText().catch(() => ''), await pIS.locator(`[data-testid=register-row-error-${k2}]`).innerText().catch(() => '')]
   const sent0 = bodies.length
   await pIS.locator('[data-testid=register-save]').click(); await sleep(700)
   const blocked = bodies.length === sent0
-  await pIS.locator(`[data-testid=register-email-${k2}]`).selectOption(g.emails[2][1]); await sleep(200)
+  await ddPick(pIS, `register-email-${k2}`, g.emails[2][1])
   const saveLabel = await pIS.locator('[data-testid=register-save]').innerText().catch(() => '')
   await pIS.locator('[data-testid=register-save]').click(); await sleep(2800)
   const left3 = { k1: await pIS.locator(`[data-testid=register-row-${k1}]`).count(), k2: await pIS.locator(`[data-testid=register-row-${k2}]`).count(), err: await pIS.locator(`[data-testid=register-row-error-${k2}]`).innerText().catch(() => ''), done: await pIS.locator('[data-testid=register-done]').innerText().catch(() => '') }

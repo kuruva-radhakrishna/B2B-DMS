@@ -81,6 +81,7 @@ export const useDb = defineStore('db', {
     s.settings.lnd = lndSettingsOf(s.settings.lnd)
     if (!s.settings.lnd.trackSeq) s.settings.lnd.trackSeq = 40
     for (const k of ['meetCache', 'meetInvites', 'meetingRecordings', 'recordingPlays', 'meetJobsDone', 'meetDrafts']) if (!s[k]) s[k] = []
+    if (!Array.isArray(s.renewalReminders)) s.renewalReminders = [] // vehicle renewal reminders already sent (services/renewals.js)
     // "Doesn't want meet invitations" is no longer an option (product owner, 14 Dec 2026): a tick saved before must not hide anyone
     for (const c of s.clients || []) for (const m of c.members || []) if (m.noMeetInvites) delete m.noMeetInvites // V3: interest is the Bulk Meet event (no meetInterests)
     // B2B has no group members (product owner, 29 Dec 2026): a record is one BA. Other people saved on a record are set aside

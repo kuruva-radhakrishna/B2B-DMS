@@ -12,6 +12,7 @@ import { refreshMeets, pullMeetingData, publishDirectory, runBulkJobs, runLiveNu
 import { runJobs as runBroadcastJobs } from './broadcasts'
 import { runLndJobs } from './lnd'
 import { refreshValues } from './portfolio'
+import { runRenewalReminders } from './renewals'
 
 const db = () => useDb()
 const running = {}
@@ -48,6 +49,7 @@ export function startBackgroundJobs() {
   every('liveNudge', 60000, runLiveNudges, 10000) // a running meet: tell each IS who has not joined, 10 minutes in (9 Dec 2026)
   every('lnd', 5000, runLndJobs, 11000) // L&D: send the learning steps that are due (quiet hours 9 AM-8 PM), re-prompts, escalations, enrolments of people who left (B2B_08)
   every('broadcasts', 3000, runBroadcastJobs, 7000) // broadcasts: send what is due (in the send window), move message statuses, replies, waiting requests
+  every('renewals', 3600000, () => runRenewalReminders(), 12000) // vehicle insurance / PUC: the IS is told 15 days before (docs/DATA_TAB.md)
   every('meetPulls', 60000, pullMeetingData, 9000) // attendance and recordings after meetings; the missing-recording reminder (§6, §8)
   every('approvals', 5000, rerouteDeactivatedApprovers, 6000) // USR-009: requests waiting on a deactivated approver move on
   every('daily', 600000, dailyIfDue, 20000)

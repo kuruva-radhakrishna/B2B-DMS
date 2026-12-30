@@ -5,7 +5,9 @@
 // Operators and value controls follow the field type (services/filterOps.js).
 import { computed, inject } from 'vue'
 import { Button, Popover, Combobox, MultiSelect, TextInput, DatePicker, DateRangePicker } from 'frappe-ui'
-import { describeFields, OPERATORS, defaultOperator, defaultValue, IS_OPTIONS, TIMESPANS, placeholder } from '@/services/filterOps'
+// Equals / Not equals / In / Not in offer the values that are in that column of the list (30 Dec 2026), searchable;
+// a column of lists (Products) offers its items one by one.
+import { describeFields, OPERATORS, defaultOperator, defaultValue, IS_OPTIONS, TIMESPANS, placeholder, picksValues } from '@/services/filterOps'
 
 const props = defineProps({ fields: { type: Array, default: () => [] } }) // [{ key, label }]
 const filters = defineModel({ default: () => [] }) // [{ field, op, value }]
@@ -15,7 +17,8 @@ const fieldOf = (key) => typed.value.find((f) => f.key === key) || { key, label:
 const fieldOptions = computed(() => typed.value.map((f) => ({ label: f.label, value: f.key })))
 const available = computed(() => fieldOptions.value.filter((o) => !filters.value.some((f) => f.field === o.value)))
 const opsFor = (key) => OPERATORS[fieldOf(key).type] || OPERATORS.text
-const selectOptions = (key) => (fieldOf(key).options || []).map((o) => ({ label: o, value: o }))
+const valueLabel = (fd, v) => (fd.type === 'number' && /^-?\d+(\.\d+)?$/.test(v) ? Number(v).toLocaleString('en-IN') : v)
+const selectOptions = (key) => { const fd = fieldOf(key); return (fd.values || fd.options || []).map((o) => ({ label: valueLabel(fd, o), value: o })) }
 
 const fresh = (key) => { const fd = fieldOf(key); const op = defaultOperator(fd.type); return { field: key, op, value: defaultValue(fd, op) } }
 const set = (list) => { filters.value = list }
@@ -28,11 +31,11 @@ function clearAll(close) { set([]); close?.() }
 
 // which value control to show
 function control(f) {
-  const t = fieldOf(f.field).type
+  const fd = fieldOf(f.field); const t = fd.type
   if (f.op === 'is') return 'is'
   if (f.op === 'timespan') return 'timespan'
   if (t === 'date') return f.op === 'between' ? 'daterange' : 'date'
-  if (t === 'select') return f.op === 'in' || f.op === 'not in' ? 'multi' : 'select'
+  if (picksValues(fd, f.op)) return f.op === 'in' || f.op === 'not in' ? 'multi' : 'select'
   if (t === 'number' && !['like', 'not like', 'in', 'not in'].includes(f.op)) return 'number'
   return 'text'
 }
@@ -64,8 +67,8 @@ function control(f) {
               <div class="w-[170px] [&_[data-slot=trigger]]:w-full [&_button]:w-full">
                 <Combobox v-if="control(f) === 'is'" trigger="button" :model-value="f.value" :options="IS_OPTIONS" @update:model-value="(v) => changeValue(i, v)" />
                 <Combobox v-else-if="control(f) === 'timespan'" trigger="button" :model-value="f.value" :options="TIMESPANS" @update:model-value="(v) => changeValue(i, v)" />
-                <Combobox v-else-if="control(f) === 'select'" trigger="button" :model-value="f.value" :options="selectOptions(f.field)" placeholder="Select an Option" @update:model-value="(v) => changeValue(i, v)" />
-                <MultiSelect v-else-if="control(f) === 'multi'" :model-value="f.value" :options="selectOptions(f.field)" placeholder="Select values" @update:model-value="(v) => changeValue(i, v)" />
+                <Combobox v-else-if="control(f) === 'select'" trigger="button" :model-value="f.value" :options="selectOptions(f.field)" placeholder="Select a value" @update:model-value="(v) => changeValue(i, v)" />
+                <MultiSelect v-else-if="control(f) === 'multi'" :model-value="Array.isArray(f.value) ? f.value : []" :options="selectOptions(f.field)" placeholder="Select values" @update:model-value="(v) => changeValue(i, v)" />
                 <DateRangePicker v-else-if="control(f) === 'daterange'" :model-value="f.value?.length ? f.value : undefined" placeholder="Select dates" @update:model-value="(v) => changeValue(i, v || [])" />
                 <DatePicker v-else-if="control(f) === 'date'" :model-value="f.value || undefined" placeholder="Select date" @update:model-value="(v) => changeValue(i, v || '')" />
                 <TextInput v-else :type="control(f) === 'number' ? 'number' : 'text'" :model-value="f.value" :placeholder="placeholder(fieldOf(f.field), f.op)" :debounce="250" @update:model-value="(v) => changeValue(i, v)" />

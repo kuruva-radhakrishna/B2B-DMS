@@ -5,6 +5,7 @@ import DashCard from './DashCard.vue'
 import DvValue from './DvValue.vue'
 import DotTimeline from './DotTimeline.vue'
 import { opens, plain } from '../../dash/v2.js'
+import DataSelect from '@mh/core-ui/components/DataSelect.vue'
 defineProps({
   icon: String, title: String, figures: { type: Array, default: () => [] }, // [{ key, label, value, fmt, note, drill }]
   series: { type: Array, required: true }, days: { type: Array, default: () => [] }, weeks: Array, noun: String,
@@ -15,9 +16,7 @@ const emit = defineEmits(['open', 'more', 'grain'])
 <template>
   <DashCard :icon="icon" :title="title" :legend="series" :open-label="openLabel" :state="state" :empty="empty" :testid="testid" @more="emit('more')">
     <template v-if="weeks" #controls>
-      <select :value="grain" class="dv-focus h-7 rounded-6 border py-0 pl-2 pr-7 text-xs dv-ink-2" style="background-color: var(--dv-card); border-color: var(--dv-border)" aria-label="Show per" data-testid="dv-hero-grain" @change="emit('grain', $event.target.value)">
-        <option value="day">Daily</option><option value="week">Weekly</option>
-      </select>
+      <div class="w-28"><DataSelect :model-value="grain" compact :clearable="false" :options="[{ value: 'day', label: 'Daily' }, { value: 'week', label: 'Weekly' }]" aria-label="Show per" data-testid="dv-hero-grain" @update:model-value="emit('grain', $event)" /></div>
     </template>
     <div class="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
       <div v-for="f in figures" :key="f.key" class="min-w-0" :data-testid="`dv-hero-fig-${f.key}`">

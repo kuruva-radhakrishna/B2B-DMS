@@ -12,13 +12,13 @@
 import { ref, computed } from 'vue'
 import { Button, Dropdown } from 'frappe-ui'
 import { SESSIONS, COLUMN_TYPES, isAuto, cell, pricesTable, flowsTable, blankTable, newColumnKey, num } from './market.js'
+import DataSelect from '@mh/core-ui/components/DataSelect.vue'
 
 const m = defineModel({ type: Object, required: true })
 const colsOpen = ref({}) // table index -> columns panel open
 
 const inp = 'h-7 w-full rounded-4 border border-outline-gray-2 bg-surface-base px-2 text-base text-ink-gray-9 placeholder:text-ink-gray-4 focus:border-outline-gray-4 focus:outline-none'
 const numInp = `${inp} text-right tabular-nums`
-const sel = `${inp} !py-0 !pl-2 !pr-7 !leading-7`
 const move = (list, i, d) => { const j = i + d; if (j < 0 || j >= list.length) return; const [x] = list.splice(i, 1); list.splice(j, 0, x) }
 
 // "as on" time of the figures
@@ -42,6 +42,9 @@ const addMenu = [
 
 // columns
 const numCols = (t) => t.columns.filter((c) => c.type === 'num')
+const numOptions = (t) => numCols(t).map((n) => ({ value: n.key, label: n.label }))
+// a column that was removed shows as not picked, not as its internal key
+const ofValue = (t, c, i) => (numCols(t).some((n) => n.key === c.of?.[i]) ? c.of[i] : '')
 function addColumn(t) { t.columns.push({ key: newColumnKey(), label: 'New column', group: t.columns[t.columns.length - 1]?.group || '', type: 'num' }) }
 function setType(t, c, type) {
   c.type = type
@@ -118,11 +121,11 @@ const hint = (t, r, c) => (c === t.columns[0] && r.was && num(r.was) != null ? r
         <div v-for="(c, ci) in t.columns" :key="c.key" class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_200px_minmax(0,1.4fr)_76px] items-center gap-2 py-0.5">
           <input v-model="c.label" :class="inp" placeholder="Label" />
           <input v-model="c.group" :class="inp" placeholder="e.g. Returns (optional)" />
-          <select :value="c.type" :class="sel" @change="setType(t, c, $event.target.value)"><option v-for="o in COLUMN_TYPES" :key="o.value" :value="o.value">{{ o.label }}</option></select>
+          <DataSelect :model-value="c.type" compact :clearable="false" :options="COLUMN_TYPES" @update:model-value="setType(t, c, $event)" />
           <div v-if="isAuto(c)" class="flex items-center gap-1 text-xs text-ink-gray-5">
-            <select v-model="c.of[0]" :class="sel"><option v-for="n in numCols(t)" :key="n.key" :value="n.key">{{ n.label }}</option></select>
+            <DataSelect :model-value="ofValue(t, c, 0)" compact :clearable="false" :options="numOptions(t)" @update:model-value="c.of[0] = $event" />
             <span>{{ c.type === 'diff' ? '−' : 'vs' }}</span>
-            <select v-model="c.of[1]" :class="sel"><option v-for="n in numCols(t)" :key="n.key" :value="n.key">{{ n.label }}</option></select>
+            <DataSelect :model-value="ofValue(t, c, 1)" compact :clearable="false" :options="numOptions(t)" @update:model-value="c.of[1] = $event" />
           </div>
           <span v-else class="text-xs text-ink-gray-4">typed in</span>
           <div class="flex justify-end">

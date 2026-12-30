@@ -7,6 +7,7 @@ import { computed, ref, watch } from 'vue'
 import { Button, Checkbox, toast } from 'frappe-ui'
 import { linkPeople, sendMeetingLinks } from '@/services/meetings'
 import { dayMonth } from '@mh/core-ui/meet/bulk.js'
+import DataSelect from '@mh/core-ui/components/DataSelect.vue'
 
 const props = defineProps({ client: { type: Object, required: true }, eventId: { type: String, required: true } })
 const emit = defineEmits(['sent', 'cancel'])
@@ -55,7 +56,6 @@ function send() {
   if (bad.length) { err.value = bad.map((r) => `${r.firstName || ''}: ${r.message}`).join(' '); if (!ok.length) return }
   emit('sent', out)
 }
-const SELECT = 'h-8 w-full min-w-0 text-ellipsis rounded-4 border border-outline-gray-2 bg-surface-gray-2 py-0 pl-2.5 pr-8 text-base leading-5 text-ink-gray-8 focus:border-outline-gray-4 focus:bg-surface-base focus:outline-none focus:ring-2 focus:ring-outline-gray-3 disabled:text-ink-gray-5'
 </script>
 <template>
   <form class="space-y-3 text-base" data-testid="send-link-form" @submit.prevent="send">
@@ -77,9 +77,7 @@ const SELECT = 'h-8 w-full min-w-0 text-ellipsis rounded-4 border border-outline
               <span>{{ c.label }}</span>
             </label>
             <div class="min-w-0">
-              <select v-if="p[c.list].length" v-model="to[p.key][c.key]" :class="SELECT" :disabled="!on[p.key][c.key] || !!p.block[c.key]" :aria-label="`${c.label} for ${p.firstName}`" :data-testid="`send-link-to-${p.key}-${c.key}`">
-                <option v-for="v in p[c.list]" :key="v" :value="v">{{ show(c, v) }}</option>
-              </select>
+              <DataSelect v-if="p[c.list].length" v-model="to[p.key][c.key]" :clearable="false" :options="p[c.list].map((v) => ({ value: v, label: show(c, v) }))" :disabled="!on[p.key][c.key] || !!p.block[c.key]" :aria-label="`${c.label} for ${p.firstName}`" :data-testid="`send-link-to-${p.key}-${c.key}`" />
               <p v-if="p.block[c.key]" class="text-sm" :class="p[c.list].length ? 'mt-1 text-ink-amber-8' : 'flex h-8 items-center text-ink-gray-5'">{{ p.block[c.key] }}</p>
               <p v-if="p.last[c.key]" class="mt-1 text-sm text-ink-gray-6" :data-testid="`send-link-last-${p.key}-${c.key}`">Last sent to {{ show(c, p.last[c.key].to) }} · {{ dayMonth(p.last[c.key].at) }}</p>
             </div>

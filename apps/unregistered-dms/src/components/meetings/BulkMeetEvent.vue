@@ -20,6 +20,7 @@ import { meetById, bulkEventPeople, bulkMeetPill, registrationOpen, registration
   canInviteFor, inviteResult, cancelInvite, attendanceState, pullMeet, moveChoices, moveRegistration } from '@/services/meetings'
 import SeriesPill from '@mh/core-ui/meet/SeriesPill.vue' // recurring 1-Many meets: product owner 28 Dec 2026
 import { dayMonth } from '@mh/core-ui/meet/bulk.js'
+import DataSelect from '@mh/core-ui/components/DataSelect.vue'
 
 const props = defineProps({ event: { type: Object, required: true } })
 const emit = defineEmits(['navigate', 'removed', 'dirty'])
@@ -189,9 +190,7 @@ const GRID_AFTER = 'md:grid md:grid-cols-[minmax(0,1.1fr)_minmax(0,1.5fr)_minmax
 
     <div v-if="moving" class="flex flex-wrap items-center gap-2 rounded-6 border border-outline-gray-2 px-3 py-2 text-sm" data-testid="bulk-move">
       <span class="text-ink-gray-8">Move {{ rows.find((x) => x.key === moving.key)?.name }} to</span>
-      <select v-model="moving.to" class="rounded-6 border border-outline-gray-2 bg-surface-base py-1 text-sm text-ink-gray-9" aria-label="New date" data-testid="bulk-move-date">
-        <option v-for="m in moveChoices(rows.find((x) => x.key === moving.key)?.invite)" :key="m.meetId" :value="m.meetId">{{ meetRange(m.start, m.duration) }}</option>
-      </select>
+      <div class="w-72 max-w-full"><DataSelect v-model="moving.to" compact :clearable="false" :options="moveChoices(rows.find((x) => x.key === moving.key)?.invite).map((m) => ({ value: m.meetId, label: meetRange(m.start, m.duration) }))" aria-label="New date" data-testid="bulk-move-date" /></div>
       <span class="ml-auto flex gap-2"><Button size="sm" label="Keep this date" @click="moving = null" /><Button size="sm" variant="solid" label="Move and send link" :loading="busy === moving.key" data-testid="bulk-move-yes" @click="move" /></span>
     </div>
 

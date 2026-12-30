@@ -12,6 +12,7 @@ import { LIMITS } from '@/data/masters'
 import { fmtDateTime, timeAgo } from '@/utils/format'
 import SettingsShell from '@/components/settings/SettingsShell.vue'
 import QuickSelect from '@/components/QuickSelect.vue'
+import DataSelect from '@mh/core-ui/components/DataSelect.vue'
 
 const db = useDb()
 const uname = (id) => db.userById(id)?.name || '-'
@@ -201,7 +202,7 @@ function confirm() {
           <div class="text-sm font-semibold uppercase tracking-wide text-ink-gray-8">{{ label }}</div>
           <p class="mb-2 text-xs text-ink-gray-5">{{ help }}</p>
           <div v-for="(a, i) in plan[k]" :key="i" class="mb-1.5 flex items-center gap-2">
-            <select v-model="a.userId" class="flex-1 rounded-4 border-outline-gray-2 py-1.5 text-sm"><option value="">Select RM</option><option v-for="r in receiversFor(k, i)" :key="r.value" :value="r.value">{{ r.label }}</option></select>
+            <div class="min-w-0 flex-1"><DataSelect v-model="a.userId" placeholder="Select RM" :options="receiversFor(k, i)" /></div>
             <input v-model="a.count" type="number" min="0" :max="rowMax(k, i)" class="w-24 rounded-4 py-1.5 text-sm" :class="rowOver(k, i) ? 'border-outline-red-3 bg-surface-red-1 text-ink-red-7' : 'border-outline-gray-2'" placeholder="0" :title="`Max ${rowMax(k, i)}`" />
             <button class="lucide-x size-4 text-ink-gray-5" @click="plan[k].splice(i, 1)" />
           </div>

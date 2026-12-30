@@ -7,7 +7,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { Button, toast } from 'frappe-ui'
 import { useDb } from '@/stores/db'
 import { useList } from '@/composables/useList'
-import { PRODUCT_INTEREST, INV_STATUS, LANGUAGES } from '@/data/masters'
+import { PRODUCT_INTEREST, productWords, INV_STATUS, LANGUAGES } from '@/data/masters'
 import { visibleUserIds, isSupervisor, isAdmin } from '@/services/access'
 import { clientName, primaryMobile, remDays, cityState, adminAssign } from '@/services/lifecycle'
 import JunkDialog from '@/components/modals/JunkDialog.vue'
@@ -53,7 +53,7 @@ const source = () => {
   const taught = lnd.participantIds() // X04: L&D lists show participants, read-only
   return db.clients.filter((c) => c.stage === props.stage && shownInLists(c) && (isAdmin() || ids.includes(c.assignedTo) || taught.has(c.id))).map((c) => ({
     id: c.id, c, ...tagFields(c, tix), name: clientName(c), mobile: primaryMobile(c), language: c.members[0].language || '-',
-    product: (c.members[0].product || []).map((k) => short[k]).join(', '), productKeys: c.members[0].product || [],
+    product: productWords(c.members[0]), productKeys: c.members[0].product || [],
     callStatus: c.callStatus, lastCalled: c.lastCallAt, event: next.get(c.id) || null, deal: deals.get(c.id) || null, rem: remDays(c),
     assignedTo: c.assignedTo, assignedName: db.userById(c.assignedTo)?.name, city: c.members[0].addresses?.[0]?.city, cityState: cityState(c),
     entityType: c.members[0].extra?.entity_type || '', firm: c.members[0].extra?.firm_name || '', arn: maskId(c.members[0].extra?.arn || ''), rawArn: c.members[0].extra?.arn || '',

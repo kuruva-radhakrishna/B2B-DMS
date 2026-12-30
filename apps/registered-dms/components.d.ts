@@ -71,6 +71,7 @@ declare module 'vue' {
     PersonTip: typeof import('./src/components/PersonTip.vue')['default']
     PortfolioTab: typeof import('./src/components/record/PortfolioTab.vue')['default']
     PortfolioTimeline: typeof import('./src/components/record/PortfolioTimeline.vue')['default']
+    ProductInterest: typeof import('./src/components/record/ProductInterest.vue')['default']
     ProductMix: typeof import('./src/components/record/ProductMix.vue')['default']
     QuickSelect: typeof import('./src/components/QuickSelect.vue')['default']
     ReasonPicker: typeof import('./src/components/meetings/ReasonPicker.vue')['default']

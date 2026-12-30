@@ -33,6 +33,7 @@ import { allowedAttendeeIds, canAskTlForAdmin, askTlForAdmin, availabilityFor, c
 import { createInternalMeeting, updateInternalMeeting, internalAttendeeIds, meetingOver, saveMeetingWrapUp } from '@/services/meetings'
 import { clock12 } from '@mh/core-ui/meet/bulk.js'
 import { groupSessions } from '@mh/core-ui/meet/recurrence.js' // recurring 1-Many meets: product owner 28 Dec 2026
+import DataSelect from '@mh/core-ui/components/DataSelect.vue'
 
 const props = defineProps({
   clientId: String, // fixed client (record tab / after call)
@@ -377,9 +378,7 @@ function cancel() { open.value = false; emit('cancel') }
           <label v-for="g in bulkGroups" :key="g.key" class="flex cursor-pointer items-start gap-2.5 rounded-6 border px-3 py-2 hover:bg-surface-gray-1" :class="bulkPick === g.meet.meetId ? 'border-outline-gray-4 bg-surface-gray-1' : 'border-outline-gray-2'" :data-testid="`new-bulk-${g.meet.meetId}`">
             <input v-model="bulkPick" type="radio" name="new-bulk-meet" :value="g.meet.meetId" class="mt-1" />
             <span class="min-w-0 flex-1"><span class="block truncate text-ink-gray-9">{{ g.meet.topic }}</span><span class="block text-sm text-ink-gray-6">{{ meetWhen(g.meet.start) }}<template v-if="g.meet.seriesId"> · recurring{{ g.meet.registration === 'all' ? ', one registration covers all dates' : '' }}</template></span>
-              <select v-if="g.meet.registration !== 'all' && g.meets.length > 1" :value="g.meet.meetId" class="mt-1 rounded-6 border border-outline-gray-2 bg-surface-base py-1 text-sm text-ink-gray-9" aria-label="Date" data-testid="new-bulk-date" @change="pickDate(g, $event.target.value)">
-                <option v-for="m in g.meets" :key="m.meetId" :value="m.meetId">{{ meetWhen(m.start) }}</option>
-              </select>
+              <span v-if="g.meet.registration !== 'all' && g.meets.length > 1" class="mt-1 block w-64 max-w-full"><DataSelect :model-value="g.meet.meetId" compact :clearable="false" :options="g.meets.map((m) => ({ value: m.meetId, label: meetWhen(m.start) }))" aria-label="Date" data-testid="new-bulk-date" @update:model-value="pickDate(g, $event)" /></span>
             </span>
           </label>
         </div>

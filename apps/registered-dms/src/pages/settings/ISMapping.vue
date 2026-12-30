@@ -10,6 +10,7 @@ import { canOwnRecords } from '@/services/access'
 import { fmtDateTime, timeAgo } from '@/utils/format'
 import SettingsShell from '@/components/settings/SettingsShell.vue'
 import QuickSelect from '@/components/QuickSelect.vue'
+import DataSelect from '@mh/core-ui/components/DataSelect.vue'
 
 const db = useDb()
 const uname = (id) => db.userById(id)?.name || '-'
@@ -201,7 +202,7 @@ function confirm() {
           <div v-if="!srcH.codes.length" class="text-sm text-ink-gray-5">No Book Codes with Registered BAs in this book.</div>
           <div v-for="code in srcH.codes" :key="code" class="mb-1.5 flex items-center gap-3 rounded-6 border p-3">
             <div class="flex-1"><div class="font-medium tabular">{{ code }}</div><div class="text-xs text-ink-gray-5">{{ codeCount(code) }} Registered BAs</div></div>
-            <select v-model="plan.codes[code]" class="w-64 rounded-4 border-outline-gray-2 py-1.5 text-sm"><option value="">Keep with source</option><option v-for="r in receivers" :key="r.value" :value="r.value">{{ r.label }}</option></select>
+            <div class="w-64"><DataSelect v-model="plan.codes[code]" placeholder="Keep with source" :options="receivers" /></div>
             <span class="text-xs text-ink-gray-5">Full code allocation</span>
           </div>
         </div>

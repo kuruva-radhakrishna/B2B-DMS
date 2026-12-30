@@ -12,6 +12,7 @@ import { fileLabel, PROVIDER, DROPPED_KINDS } from '@mh/core-ui/meet/files.js'
 import { meetDate, meetTime } from '@mh/core-ui/meet/rules.js'
 import { recordingsOf, meetingFilesOf, missingFiles, meetingFileText, canPlayRecording, canDownloadRecording, recordingPlayback, hideRecording, canAddMeetingFile, uploadMeetingFile } from '@/services/meetings'
 import { isAdmin } from '@/services/access'
+import DataSelect from '@mh/core-ui/components/DataSelect.vue'
 
 const props = defineProps({ eventId: String, meetId: String, state: String, title: { type: String, default: 'Meeting' } })
 const db = useDb()
@@ -132,10 +133,7 @@ async function picked(e) {
     </ul>
 
     <div v-if="canAdd" class="flex flex-wrap items-center gap-2" data-testid="meeting-files-add">
-      <select v-model="addKind" class="h-7 rounded-4 border-0 bg-surface-gray-2 py-0 pl-2 pr-7 text-sm text-ink-gray-8" aria-label="Kind of file">
-        <option value="notes">Notes or minutes</option>
-        <option value="document">Other file</option>
-      </select>
+      <div class="w-44"><DataSelect v-model="addKind" compact :clearable="false" :options="[{ value: 'notes', label: 'Notes or minutes' }, { value: 'document', label: 'Other file' }]" aria-label="Kind of file" /></div>
       <Button size="sm" icon-left="lucide-paperclip" label="Add file" :loading="adding" @click="input.click()" />
       <span class="text-xs text-ink-gray-6">Optional, up to 10 MB.</span>
       <input ref="input" type="file" class="hidden" data-testid="meeting-file-input" @change="picked" />
