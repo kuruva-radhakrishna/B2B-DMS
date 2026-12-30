@@ -1,0 +1,155 @@
+<script setup>
+// Client record (D03 §2; GEN-012, GEN-013; X04 STAGE_TAB_AVAILABILITY; Fig 5234, 8474, 13881).
+// Trail shows the client's CURRENT stage. Convert on Pool/Prospect/Lead only. Deals tab only on Investor.
+// Fresh view (POOL-016): after a return to Pool, history before `freshViewAfter` is hidden from non-Admin users.
+import RecordTags from '@/components/tags/RecordTags.vue'
+import TagPill from '@mh/core-ui/components/TagPill.vue'
+import { tagsOf, canTag } from '@/services/tags'
+import { initials } from '@/utils/format'
+import { computed, watch, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { Button, Dropdown } from 'frappe-ui'
+import { useDb } from '@/stores/db'
+import { STAGE_MODULE, STAGE_ROUTE } from '@/data/masters'
+import { canActOn, canOpenClient, isAdmin, isSupervisor, isLndRole } from '@/services/access'
+import { clientName } from '@/services/lifecycle'
+import PageHeader from '@/components/PageHeader.vue'
+import RecordPager from '@mh/core-ui/clients/RecordPager.vue'
+import RecordSidePanel from '@/components/record/RecordSidePanel.vue'
+import AddToListDialog from '@/components/broadcast/AddToListDialog.vue'
+import { canAddFromRecord } from '@/services/broadcasts'
+import { lnd } from '@/services/lnd'
+import { hasMeetingActivity } from '@mh/core-ui/record/meetingActivity.js'
+import ProductOptOutDialog from '@mh/core-ui/broadcast/ProductOptOutDialog.vue'
+import { addedToast } from '@/composables/useBroadcastAdd'
+import ActivityTab from '@/components/record/ActivityTab.vue'
+import EmailsTab from '@/components/record/EmailsTab.vue'
+import DataTab from '@/components/record/DataTab.vue'
+import EventsTab from '@/components/record/EventsTab.vue'
+import CallsTab from '@/components/record/CallsTab.vue'
+import NotesTab from '@/components/record/NotesTab.vue'
+import DealsTab from '@/components/record/DealsTab.vue'
+import PortfolioTab from '@/components/record/PortfolioTab.vue'
+import DocumentsTab from '@/components/record/DocumentsTab.vue'
+import WhatsAppTab from '@/components/record/WhatsAppTab.vue'
+import LearningTab from '@/components/record/LearningTab.vue'
+import MeetingActivityTab from '@/components/record/MeetingActivityTab.vue'
+import Invalid from './Invalid.vue'
+
+const props = defineProps({ id: String })
+const db = useDb(); const route = useRoute(); const router = useRouter()
+// Prev / Next: names of records this user can still open (others are skipped)
+const pagerName = (id) => { const c = db.clientById(id); return c && canOpenClient(c) ? clientName(c) : '' }
+const client = computed(() => db.clientById(props.id))
+route.meta.stage = client.value?.stage
+
+// Visibility: owner + downline + Admin; Pool records: batch holder, Admin, or supervisors of the holder.
+const visible = computed(() => canOpenClient(client.value))
+const readonly = computed(() => !canActOn(client.value))
+const since = computed(() => (isAdmin() ? 0 : client.value?.freshViewAfter || 0))
+
+const TABS = [
+  { value: 'activity', label: 'Activity', comp: ActivityTab },
+  { value: 'emails', label: 'Emails', comp: EmailsTab },
+  { value: 'data', label: 'Data', comp: DataTab },
+  { value: 'events', label: 'Events', comp: EventsTab },
+  { value: 'meetings', label: 'Meeting Activity', comp: MeetingActivityTab, notPool: true, needs: 'meetings' }, // only with a 1-1 or a 1-many registration (29 Dec 2026)
+  { value: 'calls', label: 'Calls', comp: CallsTab },
+  { value: 'notes', label: 'Notes', comp: NotesTab },
+  { value: 'deals', label: 'Deals', comp: DealsTab, investorOnly: true },
+  { value: 'portfolio', label: 'Portfolio & Insights', comp: PortfolioTab, investorOnly: true },
+  { value: 'documents', label: 'Documents', comp: DocumentsTab },
+  { value: 'whatsapp', label: 'WhatsApp', comp: WhatsAppTab },
+  { value: 'learning', label: 'Learning', comp: LearningTab, investorOnly: true, needs: 'enrolled' }, // B2B_08 §2.2
+  // no History tab (product owner, 29 Dec 2026): ownership history opens from the Activity tab's Ownership History button
+]
+// ROLE-004: L&D get the read-only panel, Meets (the Events tab, meets only) and Learning. No Data, Calls, Emails, WhatsApp,
+// Notes, Documents, Deals or Portfolio & Insights
+const lndUser = computed(() => isLndRole(db.me?.role))
+// 29 Dec 2026: Learning only for a BA enrolled in a track (past or current; enrolling is done from L&D's track page);
+// Meeting Activity only for a BA registered for a 1-many meet or with a 1-1 meeting
+const needs = computed(() => ({ enrolled: !!client.value && lnd.enrolmentsOfClient(client.value.id).length > 0,
+  meetings: !!client.value && hasMeetingActivity({ client: client.value, events: db.events, invites: db.meetInvites || [], since: since.value }) }))
+// PFI-001: Admin also sees Portfolio & Insights on BAs in the Inactive BA Queue
+const portfolioInQueue = (t) => t.value === 'portfolio' && client.value?.stage === 'Unassigned' && isAdmin()
+const tabs = computed(() => TABS.filter((t) => (!t.needs || needs.value[t.needs]) && (!t.adminOnly || isAdmin()) && (!t.notPool || client.value?.stage !== 'Pool') && (!t.investorOnly || client.value?.stage === 'Investor' || portfolioInQueue(t)) && (!lndUser.value || ['events', 'learning'].includes(t.value)))
+  .map((t) => (lndUser.value && t.value === 'events' ? { ...t, label: 'Meets' } : t)))
+const active = computed({
+  // a record opens on Data (product owner, 14 Dec 2026); a link that names a tab still opens that tab
+  get: () => (tabs.value.some((t) => t.value === route.query.tab) ? route.query.tab : lndUser.value ? 'learning' : 'data'),
+  set: (v) => router.replace({ query: { ...route.query, tab: v } }),
+})
+const current = computed(() => tabs.value.find((t) => t.value === active.value))
+const crumbs = computed(() => {
+  const c = client.value
+  return [{ label: STAGE_MODULE[c.stage], to: STAGE_ROUTE[c.stage] }, { label: 'List', to: STAGE_ROUTE[c.stage] }, { label: clientName(c) }]
+})
+// Assigned to (supervisors and Admin; GEN-006): full name with the Money Honey ID below
+const owner = computed(() => {
+  const c = client.value; if (!c || !isSupervisor() || ['Pool', 'Junk'].includes(c.stage)) return null
+  const u = db.userById(c.assignedTo)
+  return u ? { name: u.name, mhf: u.mhf_id } : { name: 'Not assigned', mhf: c.stage === 'Unassigned' && db.userById(c.prevOwner) ? `was ${db.userById(c.prevOwner).name}` : '' }
+})
+const canConvert = computed(() => false) // no Convert in Investor DMS (split prompt §7.2.2)
+const convertOpen = ref(false)
+watch(() => client.value?.stage, (s) => { route.meta.stage = s })
+
+// Broadcasts (docs/BROADCAST_V2.md): one "Add to broadcast list" dialog. One place to add the family (product owner,
+// 21 Dec 2026): the right panel's "Broadcast lists · + Add" (primary pre-ticked); a Group member's "⋯" adds only that member.
+// Phones have no right panel, so there (only) the header "⋯" offers it.
+const bcCan = computed(() => canAddFromRecord(client.value?.id))
+const bcOpen = ref(false); const bcMember = ref(''); const optOutOpen = ref(false)
+function openBroadcast(memberKey = '') { bcMember.value = memberKey || ''; bcOpen.value = true }
+// phones: the header's "⋯" holds Add to broadcast list and Tags… (§5.5)
+const tagsRef = ref(null)
+const myTagList = computed(() => tagsOf(client.value))
+const moreMenu = computed(() => [
+  ...(bcCan.value ? [{ label: 'Add to broadcast list…', icon: 'lucide-megaphone', onClick: () => openBroadcast() }] : []),
+  // phones have no right panel, so a product update opt-out is recorded from here (product owner, 29 Dec 2026)
+  ...(bcCan.value && !lnd.isLnd() && lnd.subsOf(client.value.id).some((s) => s.status === 'Subscribed') ? [{ label: 'Opt out of product updates…', icon: 'lucide-bell-off', onClick: () => { optOutOpen.value = true } }] : []),
+  ...(canTag(client.value) ? [{ label: 'Tags…', icon: 'lucide-tag', onClick: () => tagsRef.value?.openSheet() }] : []),
+])
+function bcAdded(r) { addedToast(r, router) } // V2: added, or sent for approval
+</script>
+<template>
+  <Invalid v-if="!client || !visible" />
+  <div v-else class="flex h-full flex-col">
+    <PageHeader :crumbs="crumbs" separator="›" :tools="false">
+      <template #right>
+        <span v-if="client.stage === 'Junk'" class="rounded-4 bg-surface-red-2 px-2 py-1 text-sm text-ink-red-7">This record is in Junk (read-only)</span>
+        <span v-else-if="client.stage === 'Unassigned'" class="rounded-4 bg-surface-amber-2 px-2 py-1 text-sm text-ink-amber-8">Unassigned Registered BA (Admin view)</span>
+        <span v-else-if="readonly" class="rounded-4 bg-surface-gray-2 px-2 py-1 text-sm text-ink-gray-6">View only</span>
+        <div v-if="owner" class="flex h-7 max-w-80 items-center gap-1.5 rounded-full bg-surface-gray-2 py-0.5 pl-0.5 pr-2.5 text-base" :title="owner.mhf && !owner.mhf.startsWith('was') ? `Assigned to ${owner.name} (${owner.mhf})` : owner.mhf ? `Not assigned (previously ${owner.mhf.slice(4)})` : 'Not assigned'" data-testid="owner-chip">
+          <span class="flex size-6 shrink-0 items-center justify-center rounded-full text-2xs font-semibold" :class="owner.mhf && !owner.mhf.startsWith('was') ? 'bg-surface-gray-7 text-white' : 'bg-surface-gray-4 text-ink-gray-6'">
+            <template v-if="owner.mhf && !owner.mhf.startsWith('was')">{{ initials(owner.name) }}</template><span v-else class="lucide-user-x size-3.5" />
+          </span>
+          <span class="truncate text-ink-gray-8">{{ owner.name }}</span>
+          <span v-if="owner.mhf && !owner.mhf.startsWith('was')" class="shrink-0 text-sm tabular text-ink-gray-5">{{ owner.mhf }}</span>
+        </div>
+        <!-- owner, then Tags, then Convert (product owner, 23 Dec 2026) -->
+        <RecordTags ref="tagsRef" :client="client" />
+        <Button v-if="canConvert" variant="solid" label="Convert" @click="convertOpen = true" />
+        <div v-if="moreMenu.length" class="md:hidden"><Dropdown :options="moreMenu" align="end"><Button variant="ghost" icon="lucide-ellipsis" aria-label="More actions" data-testid="record-more" /></Dropdown></div>
+      </template>
+    </PageHeader>
+    <!-- phones: the person's own tags under the header (the button is in "⋯") -->
+    <div v-if="myTagList.length" class="flex flex-wrap gap-1 border-b px-5 py-1.5 md:hidden" data-testid="record-tags-phone"><TagPill v-for="t in myTagList" :key="t.id" :tag="t" size="xs" /></div>
+    <div class="flex min-h-0 flex-1">
+      <div class="relative flex min-w-0 flex-1 flex-col">
+        <nav class="dms-toolbar-scroll flex h-[46px] shrink-0 items-end gap-6 overflow-x-auto overflow-y-hidden border-b px-5">
+          <button v-for="t in tabs" :key="t.value" class="-mb-px whitespace-nowrap border-b-2 pb-2.5 text-base transition"
+            :class="active === t.value ? 'border-ink-gray-9 font-medium text-ink-gray-9' : 'border-transparent text-ink-gray-6 hover:text-ink-gray-8'" @click="active = t.value">
+            {{ t.label }}
+          </button>
+        </nav>
+        <div class="dms-scroll min-h-0 flex-1 overflow-y-auto">
+          <component :is="current.comp" :key="client.id + current.value" :client="client" :readonly="readonly" :since="since" />
+        </div>
+        <RecordPager :id="client.id" :name-of="pagerName" />
+      </div>
+      <RecordSidePanel :client="client" :readonly="readonly" @open-tab="(t) => (active = t)" @broadcast="openBroadcast" />
+    </div>
+    <ProductOptOutDialog v-model:open="optOutOpen" :lnd="lnd" :client-id="client.id" />
+    <AddToListDialog v-model:open="bcOpen" :client-id="client.id" :member-key="bcMember" @added="bcAdded" />
+  </div>
+</template>

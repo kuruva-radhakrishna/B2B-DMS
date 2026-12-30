@@ -1,0 +1,47 @@
+{
+  "name": "mh-dms-split",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Money Honey DMS split demo: Prospect DMS and Investor DMS, two separate websites joined only by the bridge.",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "scripts": {
+    "dev:all": "node scripts/dev-all.mjs",
+    "start:fast": "node scripts/dev-all.mjs --fast",
+    "build:all": "npm run build -w apps/unregistered-dms && npm run build -w apps/registered-dms",
+    "build:pages": "node pages/build.mjs",
+    "qa:all": "node qa/run-all.mjs",
+    "seed:all": "node scripts/seedgen/all.mjs",
+    "seed:unregistered": "node scripts/seedgen/sim-unregistered.mjs && node qa/seed-integrity.mjs",
+    "seed:registered": "node scripts/seedgen/sim-registered.mjs && node scripts/seedgen/link.mjs && node qa/seed-integrity-registered.mjs && node qa/seed-cross.mjs",
+    "qa:seed": "node qa/seed-integrity.mjs && node qa/seed-integrity-registered.mjs && node qa/seed-cross.mjs",
+    "dev:legacy": "node scripts/dev-legacy.mjs",
+    "reset:all": "node scripts/reset-all.mjs",
+    "stop:bridge": "node scripts/service.mjs stop bridge",
+    "start:bridge": "node scripts/service.mjs start bridge",
+    "stop:u-api": "node scripts/service.mjs stop u-api",
+    "start:u-api": "node scripts/service.mjs start u-api",
+    "stop:r-api": "node scripts/service.mjs stop r-api",
+    "start:r-api": "node scripts/service.mjs start r-api",
+    "stop:tp-sim": "node scripts/service.mjs stop tp-sim",
+    "start:tp-sim": "node scripts/service.mjs start tp-sim",
+    "stop:content": "node scripts/service.mjs stop content",
+    "start:content": "node scripts/service.mjs start content",
+    "stop:meet-sim": "node scripts/service.mjs stop meet-sim",
+    "start:meet-sim": "node scripts/service.mjs start meet-sim",
+    "market:feed": "node scripts/market-feed.mjs",
+    "demo:meetings": "node scripts/demo-meetings.mjs",
+    "demo:live": "node scripts/demo-live.mjs",
+    "demo:broadcast": "node scripts/demo-broadcast.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.49.1",
+    "@rolldown/binding-win32-x64-msvc": "1.2.19"
+  }
+}
