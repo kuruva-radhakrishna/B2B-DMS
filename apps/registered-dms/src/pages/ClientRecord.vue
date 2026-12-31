@@ -20,6 +20,7 @@ import AddToListDialog from '@/components/broadcast/AddToListDialog.vue'
 import { canAddFromRecord } from '@/services/broadcasts'
 import { lnd } from '@/services/lnd'
 import { hasMeetingActivity } from '@mh/core-ui/record/meetingActivity.js'
+import { historySince } from '@mh/core-ui/clients/freshView.js'
 import ProductOptOutDialog from '@mh/core-ui/broadcast/ProductOptOutDialog.vue'
 import { addedToast } from '@/composables/useBroadcastAdd'
 import ActivityTab from '@/components/record/ActivityTab.vue'
@@ -46,7 +47,8 @@ route.meta.stage = client.value?.stage
 // Visibility: owner + downline + Admin; Pool records: batch holder, Admin, or supervisors of the holder.
 const visible = computed(() => canOpenClient(client.value))
 const readonly = computed(() => !canActOn(client.value))
-const since = computed(() => (isAdmin() ? 0 : client.value?.freshViewAfter || 0))
+// Fresh view: the working RM sees history only from when the record came to them (latest of pool return, assignment, handover); everything stays stored. Admin sees all (30 Dec 2026).
+const since = computed(() => historySince({ client: client.value, activities: db.activities, calls: db.calls, me: db.me, supervisor: isSupervisor() }))
 
 const TABS = [
   { value: 'activity', label: 'Activity', comp: ActivityTab },

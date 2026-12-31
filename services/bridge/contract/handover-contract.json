@@ -114,7 +114,7 @@
     "addresses": "Addresses",
     "productInterest": "Product interest",
     "sourceName": "Source name (where the record came from in Prospect DMS)",
-    "profiles": "Profile / Profession",
+    "profiles": "Profession",
     "baProfile": "Profile details (practice, products, meeting discovery)",
     "rating": "Priority / Rating"
   },

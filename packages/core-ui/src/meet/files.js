@@ -9,9 +9,10 @@ export const fileLabel = (f) => (f?.kind === 'notes' ? (f.source === 'google' ? 
 /** The compulsory item itself; every other kind is an extra file. (Rows from before 28 Dec 2026 have no kind.) */
 export const isMainRecording = (f) => !f.kind || f.kind === 'video' || f.kind === 'recording'
 /** What a video meeting normally gives besides the video, by service. Polls and Q&A only when used. */
-export const EXPECTED_FILES = { zoom: ['transcript', 'chat', 'summary'], google: ['transcript', 'notes', 'chat'] }
+// Zoom Pro account (product owner, 30 Dec 2026): no AI Companion, so no meeting summary from Zoom
+export const EXPECTED_FILES = { zoom: ['transcript', 'chat'], google: ['transcript', 'notes', 'chat'] }
 /** Kinds no longer kept (28 Dec 2026: one video only); rows of these kinds stored earlier are not shown. */
-export const DROPPED_KINDS = ['video_speaker', 'video_gallery', 'audio', 'captions']
+export const DROPPED_KINDS = ['video_speaker', 'video_gallery', 'audio', 'captions', 'summary'] // summary: Zoom Pro has no AI Companion (30 Dec 2026)
 /** Expected for every video meeting: shown as awaited and reminded about, never blocking. */
 export const AWAITED_FILES = ['transcript', 'chat']
 export const FILE_AWAIT_DAYS = 7
@@ -70,7 +71,7 @@ export function makeMeetingFiles({ source, topic, host, people = [], durationSec
   out.push(many ? text('transcript', 'vtt', 'text/vtt', vtt(true)) : text('transcript', 'txt', 'text/plain', lines.map((l) => `${l.who}: ${l.text}`).join('\n')))
   if (!many) out[out.length - 1] = text('transcript', 'vtt', 'text/vtt', vtt(true)) // Google's transcript document, timed for the player
   out.push(text('chat', 'txt', 'text/plain', chat))
-  out.push(text(many ? 'summary' : 'notes', 'txt', 'text/plain', summary))
+  if (!many) out.push(text('notes', 'txt', 'text/plain', summary)) // Google's Gemini notes; Zoom Pro gives no summary (30 Dec 2026)
   if (many ? h % 2 === 0 : h % 9 === 0) out.push(text('polls', 'csv', 'text/csv', ['Question,Answer,Votes', `Was ${topic.replace(/,/g, ' ')} useful?,Yes,${8 + (h % 20)}`, `,Partly,${2 + (h % 5)}`, ',No,1'].join('\n')))
   if (many ? h % 3 === 0 : h % 11 === 0) out.push(text('qa', 'csv', 'text/csv', ['Asked by,Question,Answered by', `${guest(2)},Which documents are needed?,${host}`, `${guest(3)},Will the recording be shared?,${host}`].join('\n')))
   return out.filter((f) => !omit.includes(f.kind))

@@ -46,8 +46,8 @@ const BASE = [
   ] },
   { key: 'identity', label: 'Identity', kind: 'identity', open: true },
   { key: 'product', label: 'Product Interest', kind: 'product', open: true },
-  // Profile (profession, practice, products, meeting discovery): once per record, on the Primary person
-  { key: 'profile', label: 'Profile', kind: 'profile', open: true, primaryOnly: true },
+  // Practice & Discovery (profession, practice, products, meeting discovery): once per record, on the Primary person. Key stays 'profile' (saved data); label renamed 30 Dec 2026 so it is not confused with the Background group
+  { key: 'profile', label: 'Practice & Discovery', kind: 'profile', open: true, primaryOnly: true },
   { key: 'contact', label: 'Contact', kind: 'contact', open: true },
   { key: 'email', label: 'Email', kind: 'email', open: true },
   { key: 'address', label: 'Address', kind: 'address', open: true },
@@ -67,7 +67,7 @@ const BASE = [
     t('medical_ailments', 'Medical Ailments (if any)', 'textarea'),
     t('allergies', 'Allergies (if any)', 'textarea'),
   ] },
-  { key: 'professional', label: 'Professional', kind: 'fields', fields: [t('designation', 'Designation'), t('industry', 'Industry')] },
+  { key: 'professional', label: 'Employment', kind: 'fields', fields: [t('designation', 'Designation'), t('industry', 'Industry')] },
   { key: 'spouse', label: 'Spouse', kind: 'fields', fields: [
     t('spouse_name', "Spouse's Name"), bg('spouse_blood_group', 'Spouse Blood Group'), dob('spouse_dob', 'Spouse DOB'), dob('wedding_anniversary', 'Wedding Anniversary'),
   ] },
@@ -152,7 +152,7 @@ const isIn = (key, list) => (v) => list.includes(v[key])
 
 export const WORK_TYPES = ['Salaried (Job)', 'Business', 'Self-employed professional', 'Retired', 'Homemaker', 'Student', 'Not working']
 const W = (...types) => (v) => types.includes(v.work_type)
-const PROFESSIONAL = { key: 'professional', label: 'Professional', kind: 'fields', fields: [
+const PROFESSIONAL = { key: 'professional', label: 'Employment', kind: 'fields', fields: [
   sel('work_type', 'Work type', WORK_TYPES),
   // Salaried (Job)
   sel('job_sector', 'Sector', ['Government', 'Public Sector (PSU)', 'Private'], { showIf: W('Salaried (Job)') }),
@@ -278,7 +278,7 @@ const VEHICLES = { ...BASE_BY.vehicles, label: 'Vehicles', rowName: ['vehicle', 
 // Groups (small headings, not collapsible). Reference starts closed; a section there with data opens itself.
 export const DATA_GROUPS = [
   { key: 'core', label: '' },
-  { key: 'profile', label: 'Profile' },
+  { key: 'profile', label: 'Background' }, // Employment, behaviour, medical (was 'Profile', 30 Dec 2026)
   { key: 'family', label: 'Family' },
   { key: 'money', label: 'Income and spending' },
   { key: 'holdings', label: 'Holdings and liabilities' },

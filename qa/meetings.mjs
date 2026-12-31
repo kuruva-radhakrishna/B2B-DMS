@@ -695,11 +695,12 @@ if (PHASE >= 4) {
   phone.on('pageerror', (e) => problems.push(`[phone] PAGEERROR: ${e.message.slice(0, 200)}`))
   await (await import('./lib.mjs')).login(phone, P, 'MHF500007')
   await go(phone, P, `/record/${fam4.id}?tab=events&event=${ip}`, 2000)
-  await phone.locator('[data-testid=recording-open]').click(); await sleep(600) // the Recording pop-up (10 Dec 2026)
+  // 30 Dec 2026: Upload recording picks the file right in the event form (no Recording pop-up first)
   await phone.locator('[data-testid=upload-input]').setInputFiles(path.join(SAMPLES, 'sample-audio.wav'))
-  await phone.locator('[data-testid=media-player]').first().waitFor({ timeout: 20000 }).catch(() => {})
+  await phone.locator('[data-testid=recording-open]', { hasText: 'Play' }).waitFor({ timeout: 20000 }).catch(() => {})
   await phone.evaluate(() => window.__qa.flush()) // save now: a later save from another open page must not win
   await sleep(800)
+  await phone.locator('[data-testid=recording-open]').click(); await sleep(600) // Play recording: the pop-up with the player and another upload
   await phone.locator('[data-testid=upload-input]').setInputFiles(path.join(SAMPLES, 'sample-video.webm'))
   await sleep(2500)
   await phone.evaluate(() => window.__qa.flush())
@@ -1281,10 +1282,10 @@ if (PHASE >= 2) {
   // ---- V3-03 upload inside the event (in-person): audio and video play there
   const upIn = async (id, file) => {
     await go(pIS, P, `/record/${v3.cid}?tab=events&event=${id}`, 2000)
-    await pIS.locator('[data-testid=recording-open]').click(); await sleep(600) // "Upload recording" opens the Recording pop-up
-    await pIS.locator('[data-testid=upload-input]').setInputFiles(path.join(SAMPLES_V3, file))
+    await pIS.locator('[data-testid=upload-input]').setInputFiles(path.join(SAMPLES_V3, file)) // "Upload recording" picks the file in the form (30 Dec 2026)
     await pIS.getByText('Recording uploaded').first().waitFor({ timeout: 30000 }).catch(() => {})
     await pIS.evaluate(() => window.__qa.flush()); await sleep(600)
+    await pIS.locator('[data-testid=recording-open]').click(); await sleep(800) // then Play recording opens the pop-up with the player
     const media = await pIS.getByRole('dialog').locator('[data-testid=media-player]').evaluateAll((els) => els.map((e) => e.getAttribute('data-media')))
     await shot(pIS, `v3_03_${file.split('.')[0]}`)
     await pIS.keyboard.press('Escape'); await sleep(400); await pIS.keyboard.press('Escape'); await sleep(400)
@@ -1475,7 +1476,7 @@ if (PHASE >= 2) {
   await inPage(pIS, async (db, S, cid, mid) => S('meetings').addToBulkMeet({ clientId: cid, meetId: mid }), g9.id, m6.meetId) // nobody registered yet
   await go(pIS, P, `/events/bulk/${m6.meetId}?tab=people`, 2000); await closePanel(pIS)
   await shot(pIS, 'v3_09_bulk_view')
-  const chips9 = await pIS.locator('[data-testid^=bulk-filter-]:not([data-testid=bulk-filter-clear])').evaluateAll((els) => els.map((e) => ({ id: e.dataset.testid, n: Number(e.querySelector('b')?.innerText || 0) })))
+  const chips9 = await pIS.locator('[data-testid^=bulk-filter-]:not([data-testid=bulk-filter-all])').evaluateAll((els) => els.map((e) => ({ id: e.dataset.testid, n: Number(e.querySelector('b')?.innerText || 0) })))
   const bad9 = []
   for (const c of chips9.filter((x) => x.n > 0)) {
     await pIS.locator(`[data-testid=${c.id}]`).click(); await sleep(500)
@@ -1727,58 +1728,48 @@ if (PHASE >= 2) {
   const regN = Number(await pA.locator('[data-testid=meet-count-registered]').innerText())
   await pA.locator('[data-testid=meet-count-registered]').click(); await sleep(1200)
   const url16 = pA.url(); const chip16 = await pA.locator('[data-testid=silent-filter]').innerText().catch(() => '')
-  check(results, 'V3-16 meet page', tabs16.join('|') === 'Overview|Registrations|Messages' && more16.join('|') === 'Duplicate|Send circular|Cancel meet' && /Copy joining details/.test(joining) && /Show host link/.test(joining) && /Passcode/.test(joining)
+  check(results, 'V3-16 meet page', tabs16.join('|') === 'Overview|People|Messages|Recording' && more16.join('|') === 'Duplicate|Send circular|Cancel meet' && /Copy all/.test(joining) && /Host link/.test(joining) && /Passcode/.test(joining)
     && regN === g16.n && onMeet(url16, m16.meetId, 'people') && chipPeople(chip16) === regN,
-    `tabs ${tabs16.join(' · ')}; More: ${more16.join(' · ')}; joining details card with Copy joining details and Show host link; Registered ${regN} → Events → Bulk Meet "${chip16.replace(/\s+/g, ' ').replace('Remove filter', '').trim()}"`)
+    `tabs ${tabs16.join(' · ')}; More: ${more16.join(' · ')}; joining details line with Copy all and Host link; Registered ${regN} → Events → Bulk Meet "${chip16.replace(/\s+/g, ' ').replace('Remove filter', '').trim()}"`)
 
-  // ---- V3-17 a bulk meet's recording (product owner, 9 Dec 2026): Admin only on the meet page; Admin adds it to the Document
-  // Repository ("Topic – date"); the IS with registered clients and their seniors are told and play it there
+  // ---- V3-17 a bulk meet's recording (product owner, 30 Dec 2026): it plays on the meet page (Recording tab) for everyone who can
+  // open the meet; no copy in the Document Repository. Admin, the IS with registered clients and their seniors are told it is ready.
   await sim(`/console/meets/${m16.meetId}/end`, { unregistered: [], recording: true })
   const r17 = await inPage(pIS, async (db, S, mid, cid) => {
     const M = S('meetings'); await M.refreshMeets(); await M.pullMeet(mid)
     const e = M.bulkMeetEventOf(mid, cid) || db.events.find((x) => x.type === 'Bulk Meet' && x.bulkMeetId === mid && x.clientId === cid)
-    return { cell: M.recordingCellOf(e).state, notes: db.notifications.filter((n) => n.code === 'MEET-RECORDING' && n.recordingMeetId === mid).map((n) => n.to) }
+    return { cell: M.recordingCellOf(e).state, notes: db.notifications.filter((n) => n.code === 'MEET-RECORDING' && n.recordingMeetId === mid).map((n) => ({ to: n.to, text: n.text, path: n.link?.path, tab: n.link?.query?.tab })) }
   }, m16.meetId, g16.id)
   await inPage(pA, async (db, S, mid) => { await S('meetings').refreshMeets(); await S('meetings').pullMeet(mid) }, m16.meetId)
   const adminNote = await inPage(pA, (db, S, mid) => db.notifications.filter((n) => n.code === 'MEET-RECORDING' && n.recordingMeetId === mid && n.to === 'u_admin').map((n) => n.text), m16.meetId)
-  // Admin: Recording tab → Add to Document Repository (the name is filled in)
+  // Admin: Recording tab - the files, and no "Add to Document Repository"
   await go(pA, P, `/events/bulk/${m16.meetId}?tab=recording`, 2000); await closeP4(pA)
-  await pA.locator('[data-testid=meet-repo-add]').waitFor({ timeout: 15000 })
-  const name17 = await pA.locator('[data-testid=meet-repo-name] input, input[data-testid=meet-repo-name]').first().inputValue()
-  await pA.locator('[data-testid=meet-repo-add]').click(); await sleep(1500)
-  const toast17 = (await pA.locator('[data-sonner-toast], [role=status], [role=alert], li[data-type]').allInnerTexts().catch(() => [])).join(' | ').replace(/\s+/g, ' ').slice(0, 160)
-  const refused17 = await pA.getByText(/cannot be downloaded|Only Admin can download/).count()
-  await pA.locator('[data-testid=meet-repo-done]').waitFor({ timeout: 20000 }).catch(() => {})
-  const done17 = await pA.locator('[data-testid=meet-repo-done]').innerText().catch(() => '')
-  await shot(pA, 'v3_17_repo_added')
-  const doc17 = await inPage(pA, (db, S, mid) => S('meetings').meetById(mid)?.recordingDoc || null, m16.meetId)
-  // the IS: told, the dashboard's Watch recording and the notification open the Document Repository, where it plays
-  const told17 = await inPage(pIS, async (db, S, mid) => { await S('meetings').refreshMeets(); return db.notifications.filter((n) => n.code === 'MEET-RECORDING' && n.link?.path === '/documents').map((n) => ({ to: n.to, text: n.text, doc: n.link.query?.doc })) }, m16.meetId)
+  await pA.locator('[data-testid=meeting-files]').waitFor({ timeout: 15000 }).catch(() => {})
+  const adminFiles = await pA.locator('[data-testid=meeting-files]').count(); const adminRepo = await pA.locator('[data-testid=meet-repo-add]').count()
+  const summary17 = await pA.getByText('AI Companion summary').count() // Zoom Pro: no AI Companion
+  await shot(pA, 'v3_17_recording_admin')
   await pIS.evaluate(() => window.__qa.flush()); await sleep(500)
   const pTL17 = await openAs(browser, P, 'MHF500004', problems, 'P-TL17')
-  const toldTL = await inPage(pTL17, async (db, S) => { await S('meetings').refreshMeets(); return db.notifications.filter((n) => n.code === 'MEET-RECORDING' && n.link?.path === '/documents' && n.to === db.sessionUserId).length })
+  const toldTL = await inPage(pTL17, async (db, S, mid) => { await S('meetings').refreshMeets(); return db.notifications.filter((n) => n.code === 'MEET-RECORDING' && n.recordingMeetId === mid && n.to === db.sessionUserId).length }, m16.meetId)
   await pTL17.context().close()
-  // the dashboard's meet card for a period with this meet: Watch recording opens the document
+  // the dashboard's meet card for a period with this meet: Watch recording opens the meet page's Recording tab
   const watchTo = await inPage(pIS, (db, S, mid) => { const m = S('meetings').meetById(mid); const sec = S('meetings').meetingsSection({ from: m.start - 3600000, to: m.start + 3600000 }, ['u_is1']); const card = (sec.cards || sec).find?.((c) => c.key === 'meetFunnel'); return card?.action ? { label: card.action.label, to: card.action.drill[0].to } : null }, m16.meetId)
-  const watch = watchTo ? `${watchTo.label} → ${watchTo.to.path}?doc=${watchTo.to.query?.doc}` : ''
-  await go(pIS, P, `/documents?doc=${doc17?.docId}`, 3000)
-  const plays17 = await pIS.locator('[data-testid=viewer-video], [data-testid=viewer-audio]').count()
-  await shot(pIS, 'v3_17_repo_play')
-  await pIS.keyboard.press('Escape'); await sleep(300)
-  await go(pIS, P, `/events/bulk/${m16.meetId}`, 1500)
-  // the IS opens the meet page (28 Dec 2026) but the recording files and "Add to Document Repository" stay Admin's
-  const isPage = onMeet(pIS.url(), m16.meetId)
-  await go(pIS, P, `/events/bulk/${m16.meetId}?tab=recording`, 1500)
-  const isFiles = (await pIS.locator('[data-testid=meeting-files]').count()) + (await pIS.locator('[data-testid=meet-repo-add]').count()) + (await pIS.locator('[data-testid=media-player]').count())
-  // 14 Dec 2026: the client's Bulk Meet event shows no recording; the team plays it in the Document Repository
+  const watch = watchTo ? `${watchTo.label} → ${watchTo.to.path}?tab=${watchTo.to.query?.tab}` : ''
+  // the IS opens the Recording tab and may play it
+  await go(pIS, P, `/events/bulk/${m16.meetId}?tab=recording`, 2000)
+  const isFiles = await pIS.locator('[data-testid=meeting-files]').count(); const isLocked = await pIS.getByText('You do not have access').count(); const isRepo = await pIS.locator('[data-testid=meet-repo-add]').count()
+  const isCanPlay = await inPage(pIS, (db, S, mid) => S('meetings').recordingsOf({ meetId: mid }).some((r) => S('meetings').canPlayRecording(r)), m16.meetId)
+  await shot(pIS, 'v3_17_recording_is')
+  // 14 Dec 2026: the client's Bulk Meet event shows no recording; it plays on the meet page
   const ev17 = await inPage(pIS, (db, S, mid, cid) => S('meetings').bulkMeetEventOf(mid, cid)?.id || db.events.find((x) => x.type === 'Bulk Meet' && x.bulkMeetId === mid && x.clientId === cid)?.id, m16.meetId, g16.id)
   await go(pIS, P, `/record/${g16.id}?tab=events&event=${ev17}`, 2000)
   await pIS.locator('[data-testid=bulk-event]').waitFor({ timeout: 8000 }).catch(() => {})
   const evRec = await pIS.locator('[data-testid=bulk-event]').count() === 1 ? await pIS.locator('[data-testid=bulk-recording]').count() : -1
-  check(results, 'V3-17 bulk meet recording via the Document Repository', evRec === 0 && r17.cell === 'none' && !r17.notes.includes('u_is1') && adminNote.length === 1 && /Document Repository/.test(adminNote[0])
-    && /^QA V3 meet page – \d{1,2} \w{3} \d{4}$/.test(name17) && !!doc17?.docId && /In the Document Repository/.test(done17)
-    && told17.some((x) => x.to === 'u_is1' && x.doc === doc17.docId && /is in the Document Repository/.test(x.text)) && toldTL === 1 && watch === `Watch recording → /documents?doc=${doc17.docId}` && plays17 === 1 && isPage && isFiles === 0,
-    `IS: event cell ${r17.cell}, no "ready" notice before Admin files it; Admin told "${(adminNote[0] || '').slice(0, 80)}"; added as "${name17}" (${doc17?.name}); John told: "${(told17[0]?.text || '').slice(0, 90)}", TL told ${toldTL}; dashboard "${watch.trim()}"; it plays in the Document Repository ${plays17 === 1}; the meet page opens for the IS ${isPage} with ${isFiles} recording files / Add buttons; recording blocks in the client's event ${evRec}; toast on Add "${toast17}"; "Only Admin can download recordings." shown ${refused17}`)
+  const isNote = r17.notes.find((n) => n.to === 'u_is1')
+  check(results, 'V3-17 bulk meet recording on the meet page', evRec === 0 && r17.cell === 'none' && adminNote.length === 1 && /Play it on the meet page/.test(adminNote[0])
+    && !!isNote && isNote.path === `/events/bulk/${m16.meetId}` && isNote.tab === 'recording' && toldTL === 1 && adminFiles === 1 && adminRepo === 0 && summary17 === 0
+    && watch === `Watch recording → /events/bulk/${m16.meetId}?tab=recording` && isFiles === 1 && isLocked === 0 && isRepo === 0 && isCanPlay,
+    `Admin told "${(adminNote[0] || '').slice(0, 80)}"; IS told ${!!isNote} → ${isNote?.path}?tab=${isNote?.tab}; TL told ${toldTL}; Admin Recording tab: files ${adminFiles}, Add to Document Repository ${adminRepo}, AI Companion summary ${summary17}; dashboard "${watch.trim()}"; IS: files ${isFiles}, locked ${isLocked}, can play ${isCanPlay}, repo button ${isRepo}; recording blocks in the client's event ${evRec}`)
 }
 
 // ================================================================ V3 Phase 5 (docs/MEETINGS_V3_REPORT.md: V3-18, V3-19)
@@ -2295,17 +2286,15 @@ await meetP('PUT', '/meet/clock', { offsetMs: 0 }, 'Admin').catch(() => {}) // n
   await pIS.locator('[data-testid=event-submit]').click(); await sleep(700)
   const refused3 = await pIS.getByRole('dialog').getByText('Upload the recording first. Every meeting must have one.').count()
   const unsaved3 = await pIS.evaluate((id) => window.__qa.db.events.find((x) => x.id === id).description || '', o3.event.id) // not inPage: its reload would swap the event under the open form
-  await pIS.locator('[data-testid=recording-open]').click(); await sleep(600)
-  await pIS.locator('[data-testid=upload-input]').setInputFiles(path.join(QA_DIR, '..', 'services', 'meet-sim', 'samples', 'sample-audio.wav'))
+  await pIS.locator('[data-testid=upload-input]').setInputFiles(path.join(QA_DIR, '..', 'services', 'meet-sim', 'samples', 'sample-audio.wav')) // in the form (30 Dec 2026)
   await pIS.getByText('Recording uploaded').first().waitFor({ timeout: 30000 }).catch(() => {})
   await pIS.evaluate(() => window.__qa.flush()); await sleep(600)
-  await pIS.locator('[data-testid=recording-close]').click(); await sleep(400)
   await pIS.locator('[data-testid=event-description] textarea, textarea[data-testid=event-description]').first().fill('Client asked for the FD ladder.')
   await pIS.locator('[data-testid=event-submit]').click(); await sleep(700)
   const saved3 = await inPage(pIS, (db, S, id) => { const e = db.events.find((x) => x.id === id); return { out: e.meeting.outcome?.value, desc: e.description } }, o3.event.id)
   await shot(pIS, 'r2_03_one_wrapup')
   await pIS.keyboard.press('Escape'); await sleep(300)
-  check(results, 'R2-03 after a 1-1 meeting', w3.same === 1 && w3.inert && w3.notify === 0 && w3.upload === 0 && w3.none === 1 && w3.uploadBtn === 'Upload recording' && /IST/.test(w3.when) && /Client: Attended \d+ min/.test(w3.when) && pre3 && refused3 >= 1 && unsaved3 === '' && saved3.desc === 'Client asked for the FD ladder.',
+  check(results, 'R2-03 after a 1-1 meeting', w3.same === 1 && w3.inert && w3.notify === 0 && w3.upload === 0 && w3.none === 1 && w3.uploadBtn === 'Upload recording' && /Recording & files/.test(w3.when) && /Client: Attended \d+ min/.test(w3.when) && pre3 && refused3 >= 1 && unsaved3 === '' && saved3.desc === 'Client asked for the FD ladder.',
     `same form ${w3.same}, time greyed out ${w3.inert}, no notifications ${w3.notify === 0}, upload ${w3.upload}; recording: Not available ${w3.none === 1}, then "${w3.uploadBtn}" (V4 §4.3); pop-up "${w3.when.replace(/\s+/g, ' ').slice(0, 90)}"; no outcome ${pre3}; without a recording Update is refused ${refused3 >= 1} (saved "${unsaved3}"); after uploading, saved "${saved3.desc}"`)
 }
 
@@ -2475,13 +2464,14 @@ if (PHASE >= 2) {
   check(results, 'V4-07 timeline only while live', tl7a >= 2 && tl7b === 0 && tl7c === 0, `live board ${tl7a} timelines; after the end: group ${tl7b}, Events → Bulk Meet ${tl7c}`)
   await go(pA, P, `/events/bulk/${v4m.meetId}?tab=recording`, 1500)
   const proc9 = await pA.locator('[data-testid=recording-processing]').innerText().catch(() => '')
-  await pA.locator('[data-testid=transcript-open]').first().waitFor({ timeout: 60000 }).catch(() => {})
+  // 30 Dec 2026: the transcript is read in its own section under the player (no second "Transcript" button)
+  await pA.locator('[data-testid=meeting-file-read-transcript]').first().waitFor({ timeout: 60000 }).catch(() => {})
   const players9 = await pA.locator('[data-testid=media-player]').count()
-  await pA.locator('[data-testid=transcript-open]').first().click().catch(() => {}); await sleep(1200)
-  const lines9 = await pA.locator('[data-testid=transcript-lines] li').count()
-  await pA.locator('[data-testid=transcript-search] input, input[data-testid=transcript-search]').first().fill('zzzz-nothing').catch(() => {}); await sleep(300)
-  const none9 = await pA.locator('[data-testid=transcript-lines]').innerText().catch(() => '')
-  await pA.locator('[data-testid=transcript-search] input, input[data-testid=transcript-search]').first().fill('').catch(() => {})
+  await pA.locator('[data-testid=meeting-file-read-transcript]').first().click().catch(() => {}); await sleep(1200)
+  const lines9 = await pA.locator('[data-testid=transcript-inline] li').count()
+  await pA.locator('[data-testid=transcript-inline-search]').first().fill('zzzz-nothing').catch(() => {}); await sleep(300)
+  const none9 = await pA.locator('[data-testid=transcript-inline]').innerText().catch(() => '')
+  await pA.locator('[data-testid=transcript-inline-search]').first().fill('').catch(() => {})
   await shot(pA, 'v4_09_transcript')
   const dl9 = (await pA.locator('[data-testid=transcript-download], [data-testid=media-download]').count()) + (await pA.locator('[aria-label^=Download]').count())
   await pA.keyboard.press('Escape'); await sleep(300)

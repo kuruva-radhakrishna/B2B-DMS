@@ -17,6 +17,7 @@ import { createEvent } from '@/services/work'
 import { publishBusy, otherBusyOf } from '@/services/busy'
 import { sendWhatsApp, sendEmail, waNumbers, sendSystemMessage, messagingBlockReason, replyOpen } from '@/services/calls'
 import { RuleError, clientName, fullName } from '@/services/lifecycle'
+import { submitRequest } from '@/services/approvals'
 import { WA_TEMPLATES, EMAIL_TEMPLATES, MEET_CALL_OUTCOMES } from '@/data/masters'
 import { meetSettingsOf } from '@mh/core-ui/meet/settings.js'
 import { eventRecording, meetRecording, meetEnd, needsRecording, RECORDING_KINDS, RECORDING_BLOCK_TEXT } from '@mh/core-ui/meet/recording.js'
@@ -30,7 +31,7 @@ import { personFacts, funnelOf, qualityOf, meetWindows, meetStatusOf } from '@mh
 import { teamOf } from '@mh/core-ui/dash/admin.js'
 import { visibleUserIds, isLndRole } from '@/services/access'
 import { startCall } from '@/services/calls'
-import { attendanceFromSessions, suggestionsFor, oneToOneAttendance, suggestedOutcome, OUTCOMES } from '@mh/core-ui/meet/attendance.js'
+import { attendanceFromSessions, suggestionsFor, oneToOneAttendance, suggestedOutcome, OUTCOMES, guestsOf, clientJoinedOf, outcomeOf as meetingOutcomeOf } from '@mh/core-ui/meet/attendance.js'
 import { MEDIA_EXTENSIONS } from '@mh/core-ui/meet/client.js'
 import { downline } from '@/services/access'
 import { FUNNEL_STEPS } from '@mh/core-ui/meet/funnel.js'
@@ -554,6 +555,21 @@ export function defaultOneToOneAttendees() {
   return me?.role === 'IS' && boss && boss.active !== false ? [boss.id] : []
 }
 /** Who else can be added to a 1-1 besides the usual attendees: Admin (§5.2). */
+// Who runs a 1-1 Intro / Portal Training (product owner, 30 Dec 2026; applied quietly: offered and pre-selected, never shown as a
+// rule). 1-1 Intro: someone one or two levels above the BA's RM, who knows the company best and can win the BA over.
+// Portal Training: a TL or above in the RM's line (the RM themself when they are one), or L&D.
+export function onboardingRunners(type, clientId) {
+  const c = clientId ? db().clientById(clientId) : null
+  const owner = c ? db().userById(c.assignedTo) : null
+  if (!ONBOARDING_TYPES.includes(type) || !owner) return { preset: [], allowed: [] }
+  const up = (u) => (u?.reportsTo ? db().userById(u.reportsTo) : null)
+  const live = (u) => !!u && u.active !== false && u.role !== 'Admin'
+  const up1 = up(owner); const up2 = up(up1)
+  if (type === '1-1 Intro') { const l = [up1, up2].filter(live); return { preset: l.slice(0, 1).map((u) => u.id), allowed: l.map((u) => u.id) } }
+  const line = [owner, up1, up2, up(up2)].filter((u) => live(u) && ['TL', 'VP', 'President'].includes(u.role))
+  const lnd = db().users.filter((u) => u.active !== false && isLndRole(u.role))
+  return { preset: line.slice(0, 1).map((u) => u.id), allowed: [...line, ...lnd].map((u) => u.id) }
+}
 export const oneToOneExtraAttendees = () => db().users.filter((u) => u.active && u.role === 'Admin' && u.id !== db().sessionUserId)
 const emailsOfUsers = (ids) => ids.map((id) => db().userById(id)?.email).filter(Boolean)
 
@@ -561,7 +577,7 @@ const emailsOfUsers = (ids) => ids.map((id) => db().userById(id)?.email).filter(
  * Creates a 1-1 meeting: the Google Meet first, then the event, so a failure saves nothing (MT-24).
  * kind 'one_now' starts now (30 minutes by default); 'one_later' at `start`.
  */
-export async function createOneToOneEvent({ clientId, type = 'Video Conference', kind, start, duration, memberKey, memberKeys = [], attendees = [], sendClientInvite, title, description = '', notifications, askAdmin = false, clashes = [] }) {
+export async function createOneToOneEvent({ clientId, type = 'Video Conference', kind, start, duration, memberKey, memberKeys = [], attendees = [], sendClientInvite, sendUpdates = null, saveContacts = true, title, description = '', notifications, askAdmin = false, clashes = [] }) {
   if (!canCreateMeetingLink()) return fail('NO_PERMISSION', 'You do not have permission to create meeting links. Ask Admin.')
   const c = db().clientById(clientId); if (!c) return fail('BAD_REQUEST', 'Choose the client.')
   const m = memberOf(c, memberKey) || peopleOf(c)[0]; if (!m) return fail('BAD_REQUEST', 'Choose who the meeting is with.')
@@ -571,7 +587,8 @@ export async function createOneToOneEvent({ clientId, type = 'Video Conference',
   if (kind === 'one_later' && st <= Date.now()) return fail('BAD_REQUEST', 'The meeting must start in the future.')
   const dur = Number(duration) || 30
   const others = [...new Set(attendees.filter((id) => id !== me.id))]
-  const notAllowed = attendeeProblem(others); if (notAllowed) return fail('NO_PERMISSION', notAllowed)
+  const runners = new Set(onboardingRunners(type, clientId).allowed) // the senior who runs an intro / training may always be added
+  const notAllowed = attendeeProblem(others.filter((id) => !runners.has(id))); if (notAllowed) return fail('NO_PERMISSION', notAllowed)
   if (type === '1-1 Intro') return fail('BAD_REQUEST', 'A 1-1 Intro is for a registered BA, on Registered B2B.') // product owner 28 Dec 2026
   const clientEmail = emailOf(m)
   const keys = [...new Set([m.key, ...memberKeys.filter((k) => peopleOf(c).some((p) => p.key === k))])] // the first is the client
@@ -585,7 +602,7 @@ export async function createOneToOneEvent({ clientId, type = 'Video Conference',
     id = await transact(() => {
       const e = createEvent({ type: isVideoType(type) ? type : 'Video Conference', title: t, allDay: false, start: st, end: st + dur * MIN, clientId: c.id, clientNames: keys.map((k) => fullName(memberOf(c, k))), attendees: [me.id, ...others], description,
         notifications: kind === 'one_now' ? [] : notifications || [], reminders: kind === 'one_now' ? [] : [15],
-        meeting: { kind, providerId: r.providerId, meetLink: r.meetLink, clientMemberKey: m.key, memberKeys: keys, sendClientInvite: !!(sendClientInvite && clientEmail), duration: dur, ...(clashes.length ? { clashes: clashes.filter((x) => others.includes(x)).map((userId) => ({ userId, at: st })) } : {}) } })
+        meeting: { kind, providerId: r.providerId, meetLink: r.meetLink, clientMemberKey: m.key, memberKeys: keys, sendClientInvite: !!(sendClientInvite && clientEmail), sendUpdates: sendUpdates || (sendClientInvite && clientEmail ? 'externalOnly' : 'none'), contactSync: contactSyncOf(clientEmail, saveContacts), duration: dur, ...(clashes.length ? { clashes: clashes.filter((x) => others.includes(x)).map((userId) => ({ userId, at: st })) } : {}) } })
       const stored = db().events.find((x) => x.id === e.id)
       const where = { path: `/record/${c.id}`, query: { tab: 'events', event: stored.id } }
       const clashNote = (uid) => (clashes.includes(uid) ? ' This clashes with another event in your calendar.' : '') // §6.2: scheduled anyway
@@ -605,7 +622,7 @@ export async function createOneToOneEvent({ clientId, type = 'Video Conference',
   return ok({ event: stored })
 }
 /** Reschedule (date, time, length) and change people; the Meet link is kept (§5.7). */
-export async function updateOneToOne(e, { type, start, duration, attendees, memberKey, memberKeys = null, sendClientInvite, title, description }) {
+export async function updateOneToOne(e, { type, start, duration, attendees, memberKey, memberKeys = null, sendClientInvite, sendUpdates = null, saveContacts = null, title, description }) {
   if (!canManageEvent(e)) return fail('NO_PERMISSION')
   const c = db().clientById(e.clientId); const m = memberOf(c, memberKey || e.meeting.clientMemberKey) || peopleOf(c)[0]
   const me = db().sessionUserId
@@ -618,14 +635,15 @@ export async function updateOneToOne(e, { type, start, duration, attendees, memb
   if (type === '1-1 Intro' && e.type !== type) return fail('BAD_REQUEST', 'A 1-1 Intro is for a registered BA, on Registered B2B.') // product owner 28 Dec 2026
   const owner = e.createdBy
   const others = [...new Set((attendees || e.attendees).filter((id) => id !== owner))]
-  const notAllowed = attendeeProblem(others.filter((id) => !e.attendees.includes(id))); if (notAllowed) return fail('NO_PERMISSION', notAllowed)
+  const runners = new Set(onboardingRunners(type || e.type, e.clientId).allowed)
+  const notAllowed = attendeeProblem(others.filter((id) => !e.attendees.includes(id) && !runners.has(id))); if (notAllowed) return fail('NO_PERMISSION', notAllowed)
   const clientEmail = emailOf(m)
   const r = await MC.updateOneToOneMeeting(e.meeting.providerId, { start: st, duration: dur, title: title ?? e.title, internalAttendeeEmails: emailsOfUsers(others), clientEmail, sendClientInvite: !!(sendClientInvite && clientEmail) })
   if (!r.ok) return r
   const added = others.filter((id) => !e.attendees.includes(id))
   const keys = [...new Set([m.key, ...(memberKeys || meetingPeople(e)).filter((k) => k !== m.key && peopleOf(c).some((p) => p.key === k))])]
   Object.assign(e, { start: st, end: st + dur * MIN, attendees: [owner, ...others], clientNames: keys.map((k) => fullName(memberOf(c, k))), ...(title != null ? { title } : {}), ...(description != null ? { description } : {}), ...(isVideoType(type) ? { type } : {}) })
-  e.meeting = { ...e.meeting, clientMemberKey: m.key, memberKeys: keys, sendClientInvite: !!(sendClientInvite && clientEmail), duration: dur }
+  e.meeting = { ...e.meeting, clientMemberKey: m.key, memberKeys: keys, sendClientInvite: !!(sendClientInvite && clientEmail), ...(sendUpdates ? { sendUpdates } : {}), ...(saveContacts != null ? { contactSync: contactSyncOf(clientEmail, saveContacts) } : {}), duration: dur }
   const where = { path: `/record/${c.id}`, query: { tab: 'events' } }
   if (moved) notify([owner, ...others].filter((id) => id !== me && !added.includes(id)), 'MEET-MOVED', `The 1-1 meeting with ${fullName(m)} is now on ${meetDate(st)} at ${meetTime(st)}. The link stays the same.`, where, null, { tab: 'Events' }) // copy: docs/COPY_FOR_APPROVAL.md
   if (added.length) notify(added, 'MEET-ADDED', `${uname(me)} added you to a 1-1 meeting with ${fullName(m)} on ${meetDate(st)} at ${meetTime(st)}.`, where, null, { tab: 'Events', action: { label: 'Join', url: e.meeting.meetLink } }) // copy: docs/COPY_FOR_APPROVAL.md
@@ -821,11 +839,6 @@ function applyMeetChanges(prev, next) {
       continue
     }
     const byOwner = invitesByOwner(m.meetId)
-    if (m.recordingDoc?.docId && m.recordingDoc.docId !== old.recordingDoc?.docId && once(`meet-rec-doc:${m.meetId}:${m.recordingDoc.docId}`)) {
-      const to = new Set(); for (const owner of byOwner.keys()) for (const id of recipientsAbove(owner)) to.add(id)
-      for (const id of [...to]) if (db().userById(id)?.role === 'Admin') to.delete(id) // Admin filed it
-      if (to.size) notify([...to], 'MEET-RECORDING', `The recording of '${m.topic}' (${dayMonth(m.start)}) is in the Document Repository: ${m.recordingDoc.name}.`, { path: '/documents', query: { doc: m.recordingDoc.docId } }) // copy: docs/COPY_FOR_APPROVAL.md
-    }
     // a cancelled meet leaves every list (10 Dec 2026): the groups' interest goes with it; only Events → Bulk Meet → Cancelled keeps it.
     // Each IS involved (interested or registered clients) is told once, with the names to call, unless Admin unticked it.
     if (old.status !== 'cancelled' && m.status === 'cancelled') {
@@ -1127,8 +1140,12 @@ export async function pullOneToOne(e) {
     const r = await MC.getOneToOneAttendance(e.meeting.providerId)
     if (!r.ok) return r
     if (r.status === 'ended') {
-      const c = db().clientById(e.clientId)
-      e.meeting = { ...e.meeting, attendance: oneToOneAttendance(r, { internalEmails: Object.fromEntries(e.attendees.map((id) => [id, db().userById(id)?.email]).filter((x) => x[1])), clientEmail: emailOf(memberOf(c, e.meeting.clientMemberKey)), s: meetSettings() }) }
+      const c = db().clientById(e.clientId); const m = memberOf(c, e.meeting.clientMemberKey) || c?.members?.[0]
+      // 31 Dec 2026: every outside person is listed; the BA's name, numbers and the names / emails the RM confirmed before help
+      // tell which one is the client (Google often shows no email for someone outside the company)
+      e.meeting = { ...e.meeting, attendance: oneToOneAttendance(r, { internalEmails: Object.fromEntries([...new Set([e.createdBy, ...e.attendees])].map((id) => [id, db().userById(id)?.email]).filter((x) => x[1])),
+        clientEmail: emailOf(m), clientEmails: (m?.emails || []).map((x) => x.email).filter(Boolean), s: meetSettings(), companyEmails: db().users.map((u) => u.email).filter(Boolean),
+        clientName: m ? [m.first_name, m.last_name].filter(Boolean).join(' ') : (e.clientNames || [])[0] || '', clientPhones: (m?.contacts || []).map((x) => x.mobile).filter(Boolean), aliases: c?.meetAliases || [] }) }
     }
   }
   const rr = await MC.getOneToOneRecording(e.meeting.providerId)
@@ -1142,9 +1159,58 @@ export async function pullOneToOne(e) {
   return ok()
 }
 /** The client was shown by name only: the IS says whether it was the client (one click, §6.4). */
-export function confirmClientJoined(e, yes) {
+/** Google Meet's "trusted" meetings know outside people only by the host's Google Contacts (people.createContact): the invited
+ *  email is saved there so Meet can name them. The prototype records the result (a real People API call in production). */
+function contactSyncOf(email, save = true) {
+  if (!email || !save) return [{ email: email || null, status: 'not_synced' }]
+  let h = 0; for (const ch of String(email).toLowerCase()) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+  return [{ email, status: 'synced', resourceName: `people/c${100000 + (h % 900000)}` }]
+}
+/** A confirmed guest's other email goes to the BA's emails (product owner, 31 Dec 2026), through the usual change approval. */
+function saveGuestEmail(c, email) {
+  const m = c?.members?.[0]; if (!m || !email) return null
+  if ((m.emails || []).some((x) => String(x.email || '').toLowerCase() === email.toLowerCase())) return 'already'
+  const row = { id: `e${Date.now().toString(36)}`, email, pendingAdd: true, reqId: 'tmp' }
+  m.emails = [...(m.emails || []), row]
+  try {
+    const req = submitRequest({ clientId: c.id, categories: ['Email'], changes: [{ memberKey: m.key, memberName: fullName(m), section: 'email', rowId: row.id, label: 'Email Address', old: '', new: email, kind: 'add' }] })
+    if (row.pendingAdd) row.reqId = req.id
+    return req.status === 'Approved' ? 'added' : 'pending'
+  } catch (err) { m.emails = m.emails.filter((x) => x !== row); return `blocked: ${err.message}` }
+}
+// 31 Dec 2026: the RM picks which guest is the client (guestKey), says none of them is (false), or undoes it (null). The guest
+// picked is remembered on the BA (name, email), so the next meeting knows them by itself; another email of theirs is added
+// to the BA's emails and saved to the host's Google Contacts.
+export function confirmClientJoined(e, yes, guestKey) {
   if (!canManageEvent(e) || !e.meeting?.attendance) return fail('NO_PERMISSION')
-  e.meeting = { ...e.meeting, attendance: { ...e.meeting.attendance, client: { ...e.meeting.attendance.client, joined: !!yes, confirmedBy: db().sessionUserId } } }
+  const att = e.meeting.attendance; const cur = att.client || {}
+  let client; let emailSaved = null
+  if (yes === null) client = { ...cur, joined: null, confirmedBy: null }
+  else if (!yes) client = { ...cur, joined: false, confirmedBy: db().sessionUserId }
+  else {
+    const g = guestsOf(att).find((x) => x.key === (guestKey || cur.guestKey)) || guestsOf(att)[0]
+    if (!g) return fail('NO_GUEST', 'Nobody from outside joined this meeting.')
+    client = { ...cur, joined: true, match: 'name', displayName: g.displayName, guestKey: g.key, minutes: g.minutes, rejoins: g.rejoins, sessions: g.sessions || [], confirmedBy: db().sessionUserId }
+    const c = db().clientById(e.clientId)
+    if (g.email) {
+      emailSaved = saveGuestEmail(c, g.email)
+      if (!(e.meeting.contactSync || []).some((x) => x.email === g.email)) e.meeting = { ...e.meeting, contactSync: [...(e.meeting.contactSync || []), ...contactSyncOf(g.email)] }
+    }
+    if (c) {
+      const list = c.meetAliases || []
+      const same = (a) => (g.email && a.email === g.email) || (!g.email && a.name === g.displayName)
+      if (!list.some(same)) c.meetAliases = [...list, { name: g.displayName, email: g.email || null, at: Date.now(), by: db().sessionUserId }]
+    }
+  }
+  e.meeting = { ...e.meeting, attendance: { ...att, client } }
+  return ok({ emailSaved })
+}
+/** After a meeting Google Meet couldn't answer for (in person, or online with no attendance): the RM marks "Client didn't
+ *  join" (false), or undoes it (true). Until then it is Done (product owner, 31 Dec 2026). */
+export function setClientJoined(e, yes) {
+  if (!canManageEvent(e)) return fail('NO_PERMISSION')
+  if (e.end > Date.now()) return fail('NOT_OVER', 'You can answer this once the meeting is over.')
+  e.meeting = { ...(e.meeting || { kind: meetingKind(e) }), clientJoined: !!yes, clientJoinedBy: db().sessionUserId, clientJoinedAt: Date.now() }
   return ok()
 }
 /** Who of the internal attendees was there: { TL: true/false, Admin: true/false } from their minutes. */
@@ -1155,8 +1221,8 @@ export function internalPresence(e) {
 
 // ---------------------------------------------------------------- no outcome on a meeting (product owner, 10 Dec 2026)
 // Like every other event, a meeting has no Outcome: nothing to "close". What happened comes from the facts: Google Meet's
-// attendance for a 1-1 (Held / Client didn't join), the time for an in-person meeting (Done). suggestedOutcome is that reading.
-export { OUTCOMES, suggestedOutcome }
+// attendance for a 1-1 (Held / Client didn't join), otherwise the RM's Yes / No (Client to confirm until then).
+export { OUTCOMES, suggestedOutcome, clientJoinedOf, meetingOutcomeOf }
 
 // ---------------------------------------------------------------- recordings (§8)
 function addRecording(row) {
@@ -1173,10 +1239,11 @@ async function pullMeetRecordings(meet) {
   let added = 0
   for (const x of r.recordings) if (addRecording({ source: 'zoom', kind: 'video', name: x.name || 'Recording.mp4', size: x.size || null, version: 1, meetId: meet.meetId, providerRecordingId: x.id, mediaType: x.mediaType, duration: x.duration, at: x.createdAt || Date.now(), transcript: transcriptOf(x) })) added++
   for (const x of r.files || []) addServiceFile({ meetId: meet.meetId }, 'zoom', x)
-// product owner, 9 Dec 2026: the bulk meet page and its recording are for Admin only. Admin files the recording in the
-  // Document Repository (meet name and date); the team is told then and plays it there.
-  const admins = db().users.filter((u) => u.active !== false && u.role === 'Admin').map((u) => u.id)
-  if (added && admins.length && once(`meet-recording:${meet.meetId}:${r.recordings.length}`)) notify(admins, 'MEET-RECORDING', `Recording of ${meet.topic} is ready. Add it to the Document Repository so the team can play it.`, { path: `/events/bulk/${meet.meetId}`, query: { tab: 'recording' } }, null, { recordingMeetId: meet.meetId, actions: [{ label: 'Play', op: 'playRecording' }] })
+  // product owner, 30 Dec 2026: no copy in the Document Repository. The recording plays on the meet page (Recording tab)
+  // for everyone who can open the meet; Admin, and each RM with registered people and their seniors, are told it is ready.
+  const to = new Set(db().users.filter((u) => u.active !== false && u.role === 'Admin').map((u) => u.id))
+  for (const owner of invitesByOwner(meet.meetId).keys()) for (const id of recipientsAbove(owner)) to.add(id)
+  if (added && to.size && once(`meet-recording:${meet.meetId}:${r.recordings.length}`)) notify([...to], 'MEET-RECORDING', `Recording of ${meet.topic} is ready. Play it on the meet page.`, { path: `/events/bulk/${meet.meetId}`, query: { tab: 'recording' } }, null, { recordingMeetId: meet.meetId, actions: [{ label: 'Play', op: 'playRecording' }] })
   return ok()
 }
 /** Recordings of an event (1-1 / in-person: its own; bulk meet: the meet's), oldest first; hidden ones for Admin only. */
@@ -1200,7 +1267,7 @@ export function canPlayRecording(rec) {
     const e = db().events.find((x) => x.id === rec.eventId); if (!e) return false
     return [e.createdBy, db().clientById(e.clientId)?.assignedTo, ...(e.attendees || [])].some(mine)
   }
-  if (rec.meetId) return false // a bulk meet's recording: Admin here; everyone else in the Document Repository (9 Dec 2026)
+  if (rec.meetId) { const m = meetById(rec.meetId); return !!m && meetVisibleTo(m) } // a bulk meet's recording: everyone who can open the meet (30 Dec 2026)
   return false
 }
 /** The transcript as the service gives it (V4 §3.3): { available, playbackId }, or null. */
@@ -1331,7 +1398,8 @@ export function meetingFilesOf({ eventId = null, meetId = null }) {
   const list = filesOf({ eventId, meetId: mid }).filter((r) => !isMainRecording(r))
   const meet = mid ? meetById(mid) : null
   if (meet?.status === 'ended' && activeInvites(mid).some((i) => i.attendance)) list.push({ id: `PR-${mid}`, derived: true, meetId: mid, source: 'zoom', kind: 'participants', name: 'Participant report.csv', mime: 'text/csv', version: 1, at: meetEnd(meet) })
-  else if (!mid && e?.meeting?.attendance && e.meeting.providerId) list.push({ id: `AR-${e.id}`, derived: true, eventId: e.id, source: 'google', kind: 'attendance', name: 'Attendance report.csv', mime: 'text/csv', version: 1, at: e.meeting.attendance.actualEnd || e.end })
+  // no Google attendance report: the company is on Google Workspace Business Standard, which has none (Business Plus and up).
+  // Who joined and for how long is read from the meeting itself and shown as text (product owner, 30 Dec 2026).
   return list
 }
 const csvCell = (v) => (/[",\n]/.test(String(v ?? '')) ? `"${String(v).replace(/"/g, '""')}"` : String(v ?? ''))
@@ -1479,8 +1547,8 @@ export function eventMeetingSummary(e) {
       notClosed: ended && !monthlyEventClosed(e), noRecording: needsRecording(recordingNeed(e)), linkNotSent: meet?.status === 'scheduled' && invs.some((i) => i.state === 'active' && inviteLinkSent(i).state !== 'sent') }
   }
   const past = e.end <= Date.now() || !!e.meeting?.attendance
-  const joined = e.meeting?.attendance?.client?.joined
-  const att = e.meeting?.attendance ? (joined === true ? 'Client joined' : joined === false ? "Client didn't join" : 'Client to confirm') : past ? 'Done' : '—'
+  const joined = clientJoinedOf(e)
+  const att = joined === true ? 'Client joined' : joined === false ? "Client didn't join" : past ? 'Done' : '—'
   const need = recordingNeed(e)
   return { meeting: KIND_LABEL[kind], attendance: att, recording: recs ? 'Yes' : need === 'noshow' ? 'Not needed' : need ? 'No' : '—',
     notClosed: false, noRecording: needsRecording(need), linkNotSent: isOneToOne(kind) && e.end > Date.now() && eventLinkSent(e).state !== 'sent' }
@@ -1580,10 +1648,9 @@ export function meetingsSection(p, users, { tl = false, outcomeLabel = 'Outcome'
         drill: wait ? null : invitesDrill(v.ids, `${latest.topic} · ${st.label}`) }
     }
     // V3 §9.3: 'Watch recording' next to the meet, for anyone allowed to play it
-    // 9 Dec 2026: the team plays it from the Document Repository once Admin has filed it there; Admin also on the meet page
-    const repoDoc = ended ? latest.recordingDoc : null
-    const playable = ended && isAdmin() && recordingsOf({ meetId: latest.meetId }).some((r) => !r.hidden)
-    const recTo = repoDoc ? { path: '/documents', query: { doc: repoDoc.docId } } : playable ? { path: `/events/bulk/${latest.meetId}`, query: { tab: 'recording' } } : null
+    // 30 Dec 2026: it plays on the meet page (Recording tab) for everyone allowed to play it
+    const playable = ended && recordingsOf({ meetId: latest.meetId }).some((r) => canPlayRecording(r))
+    const recTo = playable ? { path: `/events/bulk/${latest.meetId}`, query: { tab: 'recording' } } : null
     cards.push({ key: 'meetFunnel', title: `Meets funnel (Unregistered meets): ${latest.topic} (${shortDate(latest.start)})`, kind: 'steps', ratios: false, wide: true, info: INFO.funnel, items: FUNNEL_STEPS.map(step),
       ...(recTo ? { action: { label: 'Watch recording', icon: 'lucide-play', drill: [{ label: 'Watch recording', count: 1, to: recTo }] } } : {}) })
     const fq = (key, label, v, extra = {}) => ({ key, label, value: v.n, listCount: v.n, drill: invitesDrill(v.ids, `${latest.topic} · ${label}`), ...extra })
@@ -1603,12 +1670,12 @@ export function meetingsSection(p, users, { tl = false, outcomeLabel = 'Outcome'
 
   // 1-1 meetings
   const ones = db().events.filter((e) => isOneToOne(e.meeting?.kind) && !e.cancelled && owners.has(e.createdBy) && e.start >= p.from && e.start < p.to)
-  const outcome = (e) => suggestedOutcome(e.meeting.attendance) // from Google Meet: Held / Client didn't join (no outcome is entered)
+  const outcome = (e) => (e.end > now ? null : clientJoinedOf(e) === false ? "Client didn't join" : 'Held') // over: Done unless the client didn't join (31 Dec 2026)
   const present = (e, role) => internalPresence(e).some((x) => x.role === role && x.present)
   const lens = ones.filter((e) => e.meeting.attendance).map((e) => e.meeting.attendance.length)
   const fe = (key, label, list, extra = {}) => ({ key, label, value: list.length, listCount: list.length, drill: eventsDrill(list.map((e) => e.id), label), ...extra })
   cards.push({ key: 'meetOne', title: '1-1 meetings', kind: 'figures', cols: 3, info: INFO.one, items: [
-    fe('oScheduled', 'Scheduled', ones), fe('oHeld', 'Held', ones.filter((e) => outcome(e) === 'Held')), fe('oNoShow', "Client didn't join", ones.filter((e) => outcome(e) === "Client didn't join")),
+    fe('oScheduled', 'Scheduled', ones), fe('oHeld', 'Done', ones.filter((e) => outcome(e) === 'Held')), fe('oNoShow', "Client didn't join", ones.filter((e) => outcome(e) === "Client didn't join")),
     fe('oTL', 'With TL present', ones.filter((e) => present(e, 'TL'))), fe('oAdmin', 'With Admin present', ones.filter((e) => present(e, 'Admin'))),
     { key: 'oLen', label: 'Average length', value: lens.length ? `${Math.round(lens.reduce((t, x) => t + x, 0) / lens.length)} min` : null, fmt: 'text' },
   ] })
@@ -2213,10 +2280,10 @@ export async function runBulkJobs() { runSchedule(); return pushStats() }
 /** One label for the type and the meeting kind: "Video Conference · 1-1" (V3 §3.1). */
 export const eventTypeLabel = (e) => (isOneToOne(e?.meeting?.kind) && !ONBOARDING_TYPES.includes(e.type) ? 'Video Conference · 1-1' : e?.type || '')
 const isMeetingEvent = (e) => ['in_person', 'one_now', 'one_later'].includes(meetingKind(e))
-/** The Meetings view's status: Upcoming · Today · Held · Client didn't join (1-1, from Google Meet) · Done · Cancelled. No outcome (10 Dec 2026). */
+/** The Meetings view's status: Upcoming · Today · Held · Done · Client didn't join · Cancelled. Over = Done until Google Meet or the RM says the client didn't join (31 Dec 2026). No outcome (10 Dec 2026). */
 export function meetingStatusOf(e, now = Date.now()) {
   if (e.cancelled) return 'Cancelled'
-  if (e.end <= now || e.meeting?.attendance) return suggestedOutcome(e.meeting?.attendance) || 'Done'
+  if (e.end <= now || e.meeting?.attendance) return clientJoinedOf(e) === false ? "Client didn't join" : 'Done'
   return new Date(e.start).toDateString() === new Date(now).toDateString() ? 'Today' : 'Upcoming'
 }
 /** Minutes the client was in a 1-1 (from the meeting service), or null. */
@@ -2809,7 +2876,9 @@ export function groupAttendance(meetId, clientId) {
   return registrationsOf(meetId, clientId).filter((i) => i.state === 'active').map((inv) => {
     const f = inviteFacts(inv) || {}; const a = inv.attendance || {}
     const state = f.toConfirm ? 'to_mark' : f.attended === true ? 'present' : f.attended === false ? 'absent' : 'to_mark'
-    return { id: inv.id, name: inv.personName, state, minutes: f.minutes ?? null, rejoins: a.rejoins || 0, late: !!f.late, leftEarly: !!f.leftEarly, reason: inv.liveNote?.text || a.reason || '' }
+    return { id: inv.id, name: inv.personName, state, minutes: f.minutes ?? null, rejoins: a.rejoins || 0, late: !!f.late, leftEarly: !!f.leftEarly, reason: inv.liveNote?.text || a.reason || '',
+      // when they were in the meet (the bar after the meet); rows from before 30 Dec 2026 have only the first join and last leave
+      sessions: a.sessions || (a.joinedAt && a.leftAt ? [{ join: a.joinedAt, leave: a.leftAt }] : []) }
   })
 }
 /**
@@ -3026,7 +3095,8 @@ export async function updateInternalMeeting(e, { start, duration, attendees, tit
   const moved = st !== e.start || dur !== oldDur
   if (moved && st <= Date.now()) return fail('BAD_REQUEST', 'The meeting must start in the future.')
   const others = [...new Set((attendees || e.attendees).filter((id) => id !== owner))]
-  const notAllowed = attendeeProblem(others.filter((id) => !e.attendees.includes(id))); if (notAllowed) return fail('NO_PERMISSION', notAllowed)
+  const runners = new Set(onboardingRunners(type || e.type, e.clientId).allowed)
+  const notAllowed = attendeeProblem(others.filter((id) => !e.attendees.includes(id) && !runners.has(id))); if (notAllowed) return fail('NO_PERMISSION', notAllowed)
   const t = String(title ?? e.title).trim() || e.title
   const r = await MC.updateOneToOneMeeting(e.meeting.providerId, { start: st, duration: dur, title: t, internalAttendeeEmails: emailsOfUsers(others), clientEmail: null, sendClientInvite: false })
   if (!r.ok) return r
@@ -3053,6 +3123,7 @@ export function saveMeetingWrapUp(e, { description = '' }) {
 }
 
 // ---------------------------------------------------------------- a bulk meet's recording in the Document Repository
+// NOT OFFERED since 30 Dec 2026 (product owner): the recording plays on the meet page; kept for meets filed before then.
 export const REC_FOLDER = 'Bulk Meet Recordings'
 /** "Year Ahead 2027: Where to Invest – 17 Dec 2026" */
 export const recordingDocName = (meet) => `${meet.topic} – ${meetDate(meet.start).replace(/^\w+, /, '')}`

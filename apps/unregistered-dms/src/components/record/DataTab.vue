@@ -1,4 +1,5 @@
 <script setup>
+import JumpMenu from '@mh/core-ui/clients/JumpMenu.vue'
 // Data tab (D03 §11-§22; DT-001..018; APP-001/002; X02 DATA_TAB_*; Fig 5234, 26227, 26733, 13881, 29779).
 // - Person tabs: Personal + Group Member-n; ⋮ menu Add / Remove group member (one group request at a time).
 // - Name / mobile / email add-edit-delete need approval -> button reads "Send for Approval"; all other fields save at once.
@@ -200,7 +201,7 @@ function save() {
 // Profile section: record-level, saves at once, outside the person's Save
 function saveProfile(d) {
   if (disabled.value) return
-  if (applyProfile(c.value, d)) db.addActivity(c.value.id, 'data', 'updated the Profile details')
+  if (applyProfile(c.value, d)) db.addActivity(c.value.id, 'data', 'updated the Practice & Discovery details')
   toast.success('Saved Profile details')
 }
 
@@ -337,7 +338,16 @@ function jumpTo(key) {
   // after the menu has closed and handed focus back to its button, or that focus move cancels the scroll
   setTimeout(() => document.querySelector(`[data-section="${key}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 120)
 }
-const jumpOptions = computed(() => DATA_GROUPS.map((g) => ({ group: g.label || 'Personal details', options: DATA_SECTIONS.filter((s) => s.group === g.key).map((s) => ({ label: s.label, onClick: () => jumpTo(s.key) })) })))
+// Search terms for sections drawn by their own component (no field list in the schema)
+const KIND_TERMS = {
+  identity: ['First name', 'Last name', 'Gender', 'Date of birth', 'Language', 'Relationship', 'Blood group'],
+  product: ['Mutual Funds', 'Insurance', 'Bonds', 'Fixed Deposit', 'PMS', 'AIF', 'Stocks'],
+  profile: ['Profession', 'Priority / Rating', 'Experience', 'Practice Type', 'Practice AUM', 'No. of Clients', 'Client Segment', 'Broker', 'Platforms', 'Pain Point', 'Product Gaps', 'Next Actions', 'Meeting Remarks'],
+  contact: ['Mobile', 'Phone', 'WhatsApp'], email: ['Email'], address: ['Address', 'City', 'State', 'Pincode'],
+  summary: ['Income', 'Expenses', 'Can invest'],
+}
+const termsOf = (s) => [...(KIND_TERMS[s.kind] || []), ...[...(s.fields || []), ...(s.columns || [])].filter((f) => f.type !== 'heading').map((f) => f.label)].filter(Boolean)
+const jumpGroups = computed(() => DATA_GROUPS.map((g) => ({ group: g.label || 'Personal details', options: DATA_SECTIONS.filter((s) => s.group === g.key).map((s) => ({ key: s.key, label: s.label, terms: termsOf(s) })) })))
 /** Group members whose relationship matches a section (Spouse, Parents, Children): a pointer on the primary's tab. */
 const pointersFor = (sec) => (personIdx.value === 0 && sec.memberPointer ? c.value.members.map((m, i) => ({ m, i })).filter(({ m, i }) => i > 0 && sec.memberPointer.includes(m.relationship)) : [])
 /** Pension → a suggested Incomes row, added only when the advisor presses Add (DECISION-DT-02). */
@@ -378,7 +388,7 @@ const fieldShown = (f, vals) => (typeof f.showIf === 'function' ? f.showIf(vals)
       </div>
       <div class="flex items-center gap-2 pb-1.5">
         <!-- Jump to: the Data tab is long; it opens the chosen section and scrolls to it (docs/DATA_TAB.md) -->
-        <Dropdown v-if="!isInvestorPerson" :options="jumpOptions" align="end"><Button variant="ghost" icon-left="lucide-list" label="Jump to" data-testid="data-jump" /></Dropdown>
+        <JumpMenu v-if="!isInvestorPerson" :groups="jumpGroups" @jump="jumpTo" />
         <Dropdown v-if="!readonly && !verifiedView && memberMenu.length" :options="memberMenu" align="end"><Button icon="lucide-ellipsis-vertical" /></Dropdown>
         <Button v-if="!readonly && !verifiedView && !isInvestorPerson" variant="solid" :disabled="!dirty" :label="needsApproval && needsApprover() ? 'Send for Approval' : 'Save'" @click="save" />
         <Button v-if="dirty" variant="ghost" label="Discard" @click="resetDraft" />
@@ -397,7 +407,7 @@ const fieldShown = (f, vals) => (typeof f.showIf === 'function' ? f.showIf(vals)
       <p v-if="member.investor.separateFamily" class="mt-3 rounded-4 bg-surface-amber-1 px-3 py-2 text-sm text-ink-amber-8" data-testid="investor-separate">Registered in a different group on the Transaction Platform{{ member.investor.platformFamilyId ? ` (${member.investor.platformFamilyId})` : '' }}. In Registered B2B this person is a separate Registered BA group, not with {{ c.members.filter((x) => x.investor && !x.investor.separateFamily).map(fullName).join(', ') || 'the other members of this record' }}.</p>
       <p class="mt-3 text-xs text-ink-gray-5">This person is a Registered BA, handled in Registered B2B. Prospect B2B shows only the name and the Registered BA tag. Their earlier history stays read-only in the other tabs.</p>
     </div>
-    <!-- sections, under small group headings (Profile, Family, …); Contacts and records start closed -->
+    <!-- sections, under small group headings (Background, Family, …); Contacts and records start closed -->
     <template v-for="s in isInvestorPerson ? [] : shownSections" :key="s.key">
     <div v-if="groupHead[s.key]" class="flex items-baseline gap-2 px-1 pt-3" :data-group-head="s.group">
       <h3 class="text-xs font-medium uppercase tracking-wider text-ink-gray-5">{{ groupHead[s.key].label }}</h3>

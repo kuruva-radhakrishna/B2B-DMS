@@ -1,6 +1,7 @@
 <script setup>
+import { HIDDEN_HISTORY_NOTE } from '@mh/core-ui/clients/freshView.js'
 // Activity timeline (D03 §3; GEN-014; Fig 7263 / 11415). Newest first (D01 §1.4).
-// Fresh view (POOL-016): items before `since` are hidden. Grid icon = Ownership History, Investor + Admin only (D03 §10).
+// Fresh view: items before `since` are hidden (stored, not shown) so the RM starts without earlier bias. Grid icon = Ownership History, Investor + Admin only (D03 §10).
 import { computed, ref } from 'vue'
 import { Button, Tooltip, Dialog } from 'frappe-ui'
 import HistoryTab from './HistoryTab.vue'
@@ -46,7 +47,7 @@ const icon = { tags: 'lucide-tag', call: 'lucide-phone', event: 'lucide-calendar
     <div v-if="!items.length" class="flex flex-col items-center gap-2 py-16 text-center">
       <div class="rounded-full bg-surface-gray-2 p-3 text-ink-gray-5"><span class="lucide-activity size-6" /></div>
       <p class="text-base text-ink-gray-7">No activity yet</p>
-      <p v-if="since" class="text-sm text-ink-gray-5">Earlier history is not shown after a return to Pool (fresh view).</p>
+      <p v-if="since" class="text-sm text-ink-gray-5" data-testid="history-hidden-note">{{ HIDDEN_HISTORY_NOTE }}</p>
     </div>
     <ol v-else class="relative space-y-5 before:absolute before:bottom-0 before:left-[15px] before:top-2 before:border-l before:border-outline-gray-2">
       <li v-for="it in items" :key="it.key" class="relative flex gap-3">
@@ -77,6 +78,7 @@ const icon = { tags: 'lucide-tag', call: 'lucide-phone', event: 'lucide-calendar
         </div>
       </li>
     </ol>
+    <p v-if="since && items.length" class="mt-6 border-t border-outline-gray-1 pt-3 text-sm text-ink-gray-5" data-testid="history-hidden-note"><span class="lucide-eye-off mr-1 inline-block size-3.5 align-[-2px]" />{{ HIDDEN_HISTORY_NOTE }}</p>
     
   </div>
   <!-- Ownership History (Admin only; 29 Dec 2026: moved here from the removed History tab) -->

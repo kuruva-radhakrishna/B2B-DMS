@@ -4,6 +4,7 @@
 // service's answer, in-person meetings count as held once their time has passed unless cancelled.
 import { attendanceOf } from '../meet/funnel.js'
 import { meetingKind, ONBOARDING_TYPES } from '../meet/rules.js'
+import { clientJoinedOf } from '../meet/attendance.js'
 import { liveStateOf } from '../meet/live.js'
 
 const MIN = 60000
@@ -19,6 +20,7 @@ export const STATUS = {
   cancelled: { text: 'Cancelled', tone: 'gray' },
   unknown: { text: 'Not known yet', tone: 'amber' },
   held: { text: 'Done · not tracked', tone: 'gray' },
+  done: { text: 'Done', tone: 'gray' }, // 31 Dec 2026: over, and nobody said the client didn't join
 }
 /** The statuses of a meeting that has taken place for this person: the attendance rate is worked out over these. */
 const COUNTED = new Set(['attended', 'missed', 'unknown', 'live'])
@@ -45,13 +47,17 @@ function eventRow(e, now) {
   const kind = meetingKind(e)
   const planned = e.end && e.start ? Math.round((e.end - e.start) / MIN) : null
   const att = e.meeting?.attendance
-  const r = { status: 'upcoming', minutes: null, total: att?.length || planned, join: null, leave: null, level: null }
+  const r = { status: 'upcoming', minutes: null, total: att?.length || planned, join: null, leave: null, level: null, verify: '' }
+  const joined = clientJoinedOf(e); const c = att?.client
   if (e.cancelled) r.status = 'cancelled'
-  else if (att?.client?.joined === true) { r.status = 'attended'; r.minutes = att.client.minutes ?? null }
-  else if (att?.client?.joined === false) { r.status = 'missed'; r.minutes = 0 }
-  else if (att) r.status = 'unknown' // the RM has not yet confirmed who joined
-  else if (e.end <= now) r.status = kind === 'in_person' ? 'attended' : kind === 'legacy' ? 'held' : 'unknown'
+  else if (joined === true) { r.status = 'attended'; r.minutes = c?.joined === true ? c.minutes ?? null : null }
+  else if (joined === false) { r.status = 'missed'; r.minutes = 0 }
+  else if (e.end <= now || att) r.status = kind === 'legacy' && !att ? 'held' : 'done' // over: Done unless the client didn't join (31 Dec 2026)
   else if (e.start <= now) r.status = 'progress'
+  // how the client was recognised in Google Meet (31 Dec 2026)
+  if (c && !e.cancelled) r.verify = c.joined === false ? '' : c.match === 'email' ? 'Verified match (email)' : c.match === 'phone' ? 'Verified match (phone)' : c.match === 'remembered' ? 'Known from an earlier meeting' : c.joined === true ? 'Confirmed by the RM' : 'Unverified guest'
+  const ss = c?.sessions || []
+  if (ss.length && c?.joined !== false) { r.join = ss[0].join; r.leave = ss[ss.length - 1].leave; r.sessions = ss.length }
   return r
 }
 

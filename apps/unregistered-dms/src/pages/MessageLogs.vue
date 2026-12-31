@@ -38,10 +38,10 @@ const source = () => {
 const L = useList(source, {
   searchKeys: ['cid', 'clientName'],
   defaultSort: { key: 'at', dir: 'desc' },
-  quickMatch: { when: (r, v) => Date.now() - r.at <= Number(v) * DAY, team: (r, v) => [r.sentBy, r.owner].some((u) => u === v || downline(v).includes(u)) },
+  quickMatch: { when: (r, v) => r.at >= v.from && r.at <= v.to /* the B2C date filter (31 Dec 2026) */, team: (r, v) => [r.sentBy, r.owner].some((u) => u === v || downline(v).includes(u)) },
 })
 const quick = computed(() => [
-  { key: 'when', label: 'Date and time', options: [{ label: 'Today', value: 1 }, { label: 'Last 7 days', value: 7 }, { label: 'Last 30 days', value: 30 }] },
+  { key: 'when', label: 'Date and time', date: true },
   { key: 'stage', label: 'Client Stage', options: ['Prospect', 'Lead'] },
   { key: 'status', label: 'Status', options: isWa.value ? [...WA_STATUSES, 'Received'] : [...EMAIL_STATUSES, 'Received'] },
   ...(isSupervisor() ? [{ key: 'sentBy', label: 'Sent By', options: db.users.filter((u) => isAdmin() || visibleUserIds().includes(u.id)).map((u) => ({ label: u.name, value: u.id })) }] : []),

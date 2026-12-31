@@ -29,7 +29,11 @@ const isLnd = computed(() => ['LND', 'LNDL'].includes(db.me?.role))
 const allowed = computed(() => NAV.filter((n) => (!n.admin || db.me?.role === 'Admin') && (!n.lndOnly || lndSeesUpdates.value) && (!isLnd.value || LND_NAV.has(n.key)) && screenVisible(db.me, 'Registered', n.key) && (n.key !== 'lnd' || lndTabsFor(db.me, 'Registered').length)))
 const items = computed(() => allowed.value.filter((n) => !n.bottom).map((n, i, a) => ({ ...n, groupStart: !!n.group && a[i - 1]?.group !== n.group }))) // L&D items sit under their own small heading
 const bottomItems = computed(() => allowed.value.filter((n) => n.bottom)) // Junk: pinned just above Collapse
-const isActive = (n) => n.to && (route.path === n.to || route.path.startsWith(n.to + '/') || (n.key === 'pool' && route.path.startsWith('/record') && route.meta.stage === 'Pool'))
+// On a record page the list of the record's CURRENT stage is highlighted, and it moves when the stage changes (a Pool
+// record converted to Prospect lights up Prospects; 30 Dec 2026). Read from the store, so it updates at once.
+const STAGE_LIST = { Investor: '/investors', Junk: '/junk' }
+const recordList = computed(() => (route.name === 'Record' ? STAGE_LIST[db.clientById(String(route.params.id))?.stage] || null : null))
+const isActive = (n) => n.to && (route.path === n.to || route.path.startsWith(n.to + '/') || (!!recordList.value && n.to === recordList.value))
 const unread = computed(() => unreadCount())
 // new circulars for this user (Content Hub, checked every minute); reloaded when the signed-in user changes
 watch(() => db.me?.id, (id) => { if (id) { watchCirculars(); loadLibrary() } }, { immediate: true })

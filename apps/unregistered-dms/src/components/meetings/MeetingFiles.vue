@@ -14,12 +14,16 @@ import { recordingsOf, meetingFilesOf, missingFiles, meetingFileText, canPlayRec
 import { isAdmin } from '@/services/access'
 import DataSelect from '@mh/core-ui/components/DataSelect.vue'
 
-const props = defineProps({ eventId: String, meetId: String, state: String, title: { type: String, default: 'Meeting' } })
+const props = defineProps({ eventId: String, meetId: String, state: String, title: { type: String, default: 'Meeting' }, autoplay: Boolean })
 const db = useDb()
 const where = computed(() => ({ eventId: props.eventId || null, meetId: props.meetId || null }))
 const recs = computed(() => recordingsOf(where.value))
 const files = computed(() => meetingFilesOf(where.value).filter((f) => !DROPPED_KINDS.includes(f.kind))) // one video only (28 Dec 2026)
 const missing = computed(() => missingFiles(where.value))
+// product owner, 30 Dec 2026 ("too much information"): with no recording, the one line above the files says so - no list of
+// every file not received, no Add file. Once the recording is here: one short line of what is still missing.
+const hasMain = computed(() => recs.value.some((r) => !r.hidden))
+const stillMissing = computed(() => (hasMain.value ? missing.value.filter((m) => !['video', 'recording'].includes(m.kind)).map((m) => m.text.split(':')[0]) : []))
 const READ = ['transcript', 'chat', 'summary', 'notes']
 const sections = computed(() => files.value.filter((f) => READ.includes(f.kind)).sort((a, b) => READ.indexOf(a.kind) - READ.indexOf(b.kind) || a.at - b.at))
 const others = computed(() => files.value.filter((f) => !READ.includes(f.kind)).sort((a, b) => a.at - b.at))
@@ -72,7 +76,7 @@ async function picked(e) {
 </script>
 <template>
   <div class="space-y-3" data-testid="meeting-files">
-    <RecordingList v-if="meetId || recs.length || state === 'processing' || state === 'none'" ref="player" :event-id="eventId" :meet-id="meetId" :state="state" :title="title" />
+    <RecordingList v-if="meetId || recs.length || state === 'processing' || state === 'none'" ref="player" :event-id="eventId" :meet-id="meetId" :state="state" :title="title" :autoplay="autoplay" :no-transcript="sections.some((f) => f.kind === 'transcript')" />
 
     <section v-for="f in sections" :key="f.id" class="rounded-6 border border-outline-gray-2" :data-testid="`meeting-file-${f.kind}`">
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
@@ -128,11 +132,9 @@ async function picked(e) {
       </ul>
     </div>
 
-    <ul v-if="missing.length" class="space-y-0.5 text-sm text-ink-gray-6" data-testid="meeting-files-missing">
-      <li v-for="m in missing" :key="m.kind">{{ m.text }}</li>
-    </ul>
+    <p v-if="stillMissing.length" class="text-sm text-ink-gray-6" data-testid="meeting-files-missing">Not received: {{ stillMissing.join(', ') }}</p>
 
-    <div v-if="canAdd" class="flex flex-wrap items-center gap-2" data-testid="meeting-files-add">
+    <div v-if="canAdd && hasMain" class="flex flex-wrap items-center gap-2" data-testid="meeting-files-add">
       <div class="w-44"><DataSelect v-model="addKind" compact :clearable="false" :options="[{ value: 'notes', label: 'Notes or minutes' }, { value: 'document', label: 'Other file' }]" aria-label="Kind of file" /></div>
       <Button size="sm" icon-left="lucide-paperclip" label="Add file" :loading="adding" @click="input.click()" />
       <span class="text-xs text-ink-gray-6">Optional, up to 10 MB.</span>

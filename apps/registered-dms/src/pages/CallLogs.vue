@@ -34,7 +34,7 @@ const L = useList(source, {
   searchKeys: ['cid', 'clientName', (r) => (r.stage === 'Pool' ? '' : r.rawMobile)],
   defaultSort: { key: 'at', dir: 'desc' },
   quickMatch: {
-    when: (r, v) => Date.now() - r.at <= Number(v) * DAY,
+    when: (r, v) => r.at >= v.from && r.at <= v.to, // the B2C date filter (31 Dec 2026)
     team: (r, v) => r.madeBy === v || downline(v).includes(r.madeBy), // hierarchy filter (D04 §7.3)
   },
 })
@@ -44,7 +44,7 @@ const quick = computed(() => [
   { key: 'stage', label: 'Client Stage', options: ['Pool', 'Prospect', 'Lead', 'Investor'].map((v) => ({ label: stageLabel(v), value: v })) },
   { key: 'status', label: 'Status', options: ['Connected', 'Not Connected'] },
   { key: 'subStatus', label: 'Sub Status', options: ['Disconnected', 'Followup', 'Wrong Number', 'Not Interested', 'Passive Communication', 'Interested', 'Live meet', 'Bulk meet', ...NOT_CONNECTED_REASONS] },
-  { key: 'when', label: 'Date and time', options: [{ label: 'Today', value: 1 }, { label: 'Last 7 days', value: 7 }, { label: 'Last 30 days', value: 30 }] },
+  { key: 'when', label: 'Date and time', date: true },
   ...(isSupervisor() && teamLeads.value.length ? [{ key: 'team', label: 'Team', options: teamLeads.value.map((u) => ({ label: `${u.name} (${roleLabel(u.role)})`, value: u.id })) }] : []),
 ])
 const columns = computed(() => [

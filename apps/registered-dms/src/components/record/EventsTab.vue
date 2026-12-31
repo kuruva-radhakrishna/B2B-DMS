@@ -1,17 +1,20 @@
 <script setup>
-// Events tab (D03 §5; EVT-001..005; Fig 11025). Cards newest first by event date; no deletion.
+// Events tab (D03 §5; EVT-001..005; Fig 11025). Recently added first by default; When / Type / Order to plan; no deletion.
 // Editing: creator and the owner's seniors (D05 §4.6). Creating on a Pool record converts it to Prospect (POOL-012).
 import MeetStatusPill from '@mh/core-ui/meet/MeetStatusPill.vue'
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Button } from 'frappe-ui'
+import { Button, Dropdown } from 'frappe-ui'
+import QuickSelect from '@/components/QuickSelect.vue'
+import DateRangeFilter from '@mh/core-ui/components/DateRangeFilter.vue'
 import { useDb } from '@/stores/db'
 import { EVENT_COLOR } from '@/data/masters'
 import { isOnboardingEvent } from '@mh/core-ui/meet/rules.js'
 import { visibleUserIds, isAdmin, isLndRole } from '@/services/access'
 import { timeAgo, fmtDayDate, fmtTimeShort, initials } from '@/utils/format'
 import EventModal from '@/components/modals/EventModal.vue'
-import { canManageEvent, eventMeetingSummary, recordingsOf, meetById, registrationsOf, bulkMeetPill, groupAttendance, bulkEventPeople, registrationOpen, recordingNeed } from '@/services/meetings'
+import UploadRecording from '@/components/meetings/UploadRecording.vue'
+import { canManageEvent, eventMeetingSummary, recordingsOf, meetById, registrationsOf, bulkMeetPill, groupAttendance, bulkEventPeople, registrationOpen, recordingNeed, canUploadRecording } from '@/services/meetings'
 import PersonTip from '@/components/PersonTip.vue'
 import { RECORDING_MISSING, RECORDING_NO_SHOW } from '@mh/core-ui/meet/recording.js'
 
@@ -27,10 +30,71 @@ const startOf = (e) => { if (!isBulk(e)) return e.start; const m = meetById(e.bu
 const shownBulk = (e) => isBulk(e) && !e.cancelled && meetById(e.bulkMeetId)?.status !== 'cancelled'
 // ROLE-004: L&D see meets only - bulk meets, 1-1 Intro / Portal Training events and events they are part of
 const lndSees = (e) => !isLndRole(db.me?.role) || isBulk(e) || isOnboardingEvent(e) || e.createdBy === db.sessionUserId || (e.attendees || []).includes(db.sessionUserId)
-const list = computed(() => db.events.filter((e) => e.clientId === props.client.id && lndSees(e) && e.createdAt >= (props.since || 0) && !(isBulk(e) && !shownBulk(e))).sort((a, b) => {
-  // product owner, 21 Dec 2026: a timeline of what was done, the latest added at the top (each card reads "James added … 54 minutes ago")
-  return (b.createdAt || 0) - (a.createdAt || 0) || startOf(b) - startOf(a)
-}))
+const allEvents = computed(() => db.events.filter((e) => e.clientId === props.client.id && lndSees(e) && e.createdAt >= (props.since || 0) && !(isBulk(e) && !shownBulk(e))))
+
+// ---------- planning (30 Dec 2026): Event Date, Event Type and Sort - the same dropdowns as the Events list page (product owner:
+// six chips plus two boxes were too many)
+const DAY = 86400000
+const dayStart = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime() }
+const tba = (e) => !isBulk(e) && !!e.meeting?.tba // date to be announced: counts as upcoming, never in a week
+const endOf = (e) => (isBulk(e) ? (meetById(e.bulkMeetId)?.end || startOf(e)) : e.allDay ? dayStart(e.start) + DAY - 1 : e.end || e.start)
+const isUpcoming = (e) => tba(e) || (!e.cancelled && endOf(e) >= Date.now())
+function weekRange(offset) { const t = dayStart(Date.now()); const mon = t - ((new Date(t).getDay() + 6) % 7) * DAY + offset * 7 * DAY; return [mon, mon + 7 * DAY] } // Monday to Sunday
+const inRange = (e, [a, b]) => !tba(e) && startOf(e) >= a && startOf(e) < b
+// Event Date: the B2C date filter (31 Dec 2026): a few ranges or any date / period. Upcoming and Past follow the event's end
+// (a date to be announced is upcoming); a date or period, its start.
+const EVENT_DATES = {
+  upcoming: ['Upcoming', () => [Date.now(), Date.now() + 3650 * DAY]],
+  today: ['Today', () => [dayStart(Date.now()), dayStart(Date.now()) + DAY - 1]],
+  tomorrow: ['Tomorrow', () => [dayStart(Date.now()) + DAY, dayStart(Date.now()) + 2 * DAY - 1]],
+  thisWeek: ['This week', () => { const [a, b] = weekRange(0); return [a, b - 1] }],
+  thisMonth: ['This month', () => { const d = new Date(); return [new Date(d.getFullYear(), d.getMonth(), 1).getTime(), new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime() - 1] }],
+  past: ['Past', () => [0, Date.now() - 1]],
+}
+const when = ref(undefined) // undefined = All time
+const whenTest = (e) => { const w = when.value; if (!w) return true; if (w.range === 'upcoming') return isUpcoming(e); if (w.range === 'past') return !isUpcoming(e); return inRange(e, [w.from, w.to + 1]) }
+const typeOf = (e) => (isBulk(e) ? 'Bulk Meet' : e.type)
+const type = ref(undefined)
+const types = computed(() => [...new Set(allEvents.value.map(typeOf))].sort())
+// each type says how many it has in the chosen dates
+const typeOptions = computed(() => types.value.map((v) => ({ label: `${v} (${allEvents.value.filter((e) => typeOf(e) === v && whenTest(e)).length})`, value: v })))
+const ORDERS = [
+  { label: 'Recently added', value: 'added' }, // product owner, 21 Dec 2026: the default, a timeline of what was done
+  { label: 'Coming up first', value: 'soonest' }, // upcoming nearest-first, then past most-recent-first (planning view)
+  { label: 'Event date: latest first', value: 'latest' },
+]
+const order = ref('added')
+const orderLabel = computed(() => ORDERS.find((o) => o.value === order.value)?.label)
+const orderItems = computed(() => ORDERS.map((o) => ({ label: o.label, icon: o.value === order.value ? 'lucide-check' : undefined, onClick: () => (order.value = o.value) })))
+const list = computed(() => {
+  const out = allEvents.value.filter((e) => (!type.value || typeOf(e) === type.value) && whenTest(e))
+  const at = (e) => (tba(e) ? Infinity : startOf(e))
+  if (order.value === 'soonest') return out.sort((a, b) => (isUpcoming(a) === isUpcoming(b) ? (isUpcoming(a) ? at(a) - at(b) : at(b) - at(a)) : isUpcoming(a) ? -1 : 1))
+  if (order.value === 'latest') return out.sort((a, b) => at(b) - at(a))
+  return out.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0) || startOf(b) - startOf(a))
+})
+const filtered = computed(() => !!when.value || !!type.value)
+function clearFilters() { when.value = undefined; type.value = undefined }
+// the next event, for the line under the heading
+const nextUp = computed(() => allEvents.value.filter((e) => isUpcoming(e) && !tba(e)).sort((a, b) => startOf(a) - startOf(b))[0] || null)
+const upcomingCount = computed(() => allEvents.value.filter(isUpcoming).length)
+/** "Today" / "Tomorrow" / "in 3 days" / "Yesterday" / "5 days ago" - by calendar day. */
+function relDay(e) {
+  if (tba(e)) return ''
+  const n = Math.round((dayStart(startOf(e)) - dayStart(Date.now())) / DAY)
+  if (n === 0) return isUpcoming(e) ? 'Today' : 'Earlier today'
+  if (n === 1) return 'Tomorrow'
+  if (n === -1) return 'Yesterday'
+  return n > 0 ? `in ${n} days` : `${-n} days ago`
+}
+/** How long the event lasts: "20 min", "1 h 30 min", "All day". */
+function duration(e) {
+  if (tba(e)) return ''
+  if (!isBulk(e) && e.allDay) return 'All day'
+  const min = Math.round((endOf(e) - startOf(e)) / 60000)
+  if (!(min > 0)) return ''
+  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ''}`
+}
 const ATT = { present: { text: 'Attended' }, absent: { text: 'Absent' }, to_mark: { text: 'Not known yet' } }
 /** A bulk meet card: the meet, its status, and one line per registered person (after the meet: attended or the reason). */
 function bulkOf(e) {
@@ -60,7 +124,6 @@ const editView = ref(false)
 function open(e) { if (props.readonly) return; editView.value = !canEdit(e); editEvent.value = e; editOpen.value = true }
 // opened from a notification or a next step: ?event=<id> (and &upload=1), or ?new=1 for a new event (docs/MEETINGS_V3_REPORT.md)
 const route = useRoute(); const router = useRouter()
-const autoUpload = ref(false)
 const flash = ref('')
 async function focusCard(id) {
   flash.value = id; await nextTick()
@@ -70,13 +133,12 @@ async function focusCard(id) {
 function fromQuery() {
   const q = route.query
   if (q.focus) focusCard(String(q.focus))
-  if (q.event) { const e = db.events.find((x) => x.id === q.event && x.clientId === props.client.id); if (e) { autoUpload.value = q.upload === '1'; openCard(e) } }
+  if (q.event) { const e = db.events.find((x) => x.id === q.event && x.clientId === props.client.id); if (e) openCard(e) }
   if (q.new === '1' && !props.readonly) createOpen.value = true
   if (q.event || q.new || q.focus) { const { event, upload, new: n, focus, ...rest } = q; router.replace({ query: rest }) }
 }
 onMounted(fromQuery)
 watch(() => [route.query.event, route.query.new, route.query.focus], () => { if (route.query.event || route.query.new || route.query.focus) fromQuery() })
-watch(editOpen, (v) => { if (!v) autoUpload.value = false })
 const border = { blue: 'border-l-[#3b82f6]', violet: 'border-l-[#8b5cf6]', green: 'border-l-[#22c55e]', orange: 'border-l-[#f97316]', gray: 'border-l-[#9ca3af]', teal: 'border-l-[#14b8a6]', pink: 'border-l-[#ec4899]', cyan: 'border-l-[#06b6d4]' }
 const dot = { blue: 'bg-surface-blue-7', violet: 'bg-surface-violet-7', green: 'bg-surface-green-7', orange: 'bg-surface-orange-7', gray: 'bg-surface-gray-7', teal: 'bg-surface-teal-7', pink: 'bg-surface-pink-7', cyan: 'bg-surface-cyan-7' }
 const uname = (id) => db.userById(id)?.name || ''
@@ -94,9 +156,27 @@ function meetLine(e) {
       <Button v-if="!readonly && !['Junk', 'Unassigned'].includes(client.stage)" variant="solid" icon-left="lucide-plus" label="Schedule an Event" @click="createOpen = true" />
     </div>
     <p v-if="client.stage === 'Pool' && !readonly" class="mb-4 rounded-4 bg-surface-blue-1 px-3 py-2 text-sm text-ink-blue-7">Creating an event on a Pool record converts it to your Prospect (POOL-012).</p>
-    <div v-if="!list.length" class="flex flex-col items-center gap-2 py-16 text-center">
+    <!-- planning: what is coming, then When / Type / Order (30 Dec 2026) -->
+    <template v-if="allEvents.length">
+      <p class="-mt-2 mb-3 text-sm text-ink-gray-6" data-testid="events-summary">
+        <template v-if="upcomingCount">{{ upcomingCount }} upcoming<template v-if="nextUp"> · next: <span class="font-medium text-ink-gray-8">{{ relDay(nextUp) }}, {{ fmtTimeShort(startOf(nextUp)) }}</span> – {{ isBulk(nextUp) ? (meetById(nextUp.bulkMeetId)?.topic || nextUp.title) : nextUp.title }}</template></template>
+        <template v-else>Nothing upcoming. Schedule the next step.</template>
+      </p>
+      <div class="mb-4 flex flex-wrap items-center gap-2" data-testid="events-toolbar">
+        <QuickSelect v-if="types.length > 1" v-model="type" label="Event Type" :options="typeOptions" data-testid="events-type" />
+        <DateRangeFilter v-model="when" label="Event Date" :presets="EVENT_DATES" future data-testid="events-when" />
+        <span v-if="filtered" class="text-sm text-ink-gray-5" data-testid="events-showing">{{ list.length }} of {{ allEvents.length }}</span>
+        <Button v-if="filtered" variant="ghost" size="sm" label="Clear" class="!text-ink-gray-5" data-testid="events-clear" @click="clearFilters" />
+        <div class="ml-auto"><Dropdown :options="orderItems" align="end"><Button icon-left="lucide-arrow-down-up" :label="orderLabel" data-testid="events-order" /></Dropdown></div>
+      </div>
+    </template>
+    <div v-if="!allEvents.length" class="flex flex-col items-center gap-2 py-16 text-center">
       <div class="rounded-full bg-surface-gray-2 p-3 text-ink-gray-5"><span class="lucide-calendar size-6" /></div>
       <p class="text-base text-ink-gray-7">No events scheduled</p>
+    </div>
+    <div v-else-if="!list.length" class="flex flex-col items-center gap-2 py-12 text-center" data-testid="events-none-match">
+      <p class="text-base text-ink-gray-7">No {{ type ? type + ' ' : '' }}events {{ !when ? '' : { upcoming: 'coming up', past: 'in the past' }[when.range] || `for ${when.label}` }}</p>
+      <Button v-if="filtered" variant="ghost" label="Show all events" @click="clearFilters" />
     </div>
     <ol v-else class="relative space-y-5 before:absolute before:bottom-0 before:left-[15px] before:top-2 before:border-l before:border-outline-gray-2">
       <li v-for="e in list" :key="e.id" class="relative flex gap-3 rounded-8 transition-shadow duration-500" :class="flash === e.id ? 'ring-2 ring-outline-blue-2 ring-offset-4' : ''" :data-event-id="e.id">
@@ -112,7 +192,7 @@ function meetLine(e) {
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5 text-sm text-ink-gray-6"><span class="size-2 rounded-full" :class="dot.teal" />Bulk Meet</div>
                 <div class="mt-1 text-base font-medium text-ink-gray-9">{{ bulkOf(e).m?.topic || e.title }}</div>
-                <div class="mt-0.5 text-sm text-ink-gray-6">{{ fmtTimeShort(startOf(e)) }} · {{ fmtDayDate(startOf(e)) }}<template v-if="bulkOf(e).summary"> · {{ bulkOf(e).summary }}</template></div>
+                <div class="mt-0.5 text-sm text-ink-gray-6">{{ fmtTimeShort(startOf(e)) }} · {{ fmtDayDate(startOf(e)) }}<template v-if="duration(e)"> · {{ duration(e) }}</template><template v-if="bulkOf(e).summary"> · {{ bulkOf(e).summary }}</template><span v-if="relDay(e)" class="ml-1.5 rounded-4 px-1.5 py-px text-xs" :class="isUpcoming(e) ? 'bg-surface-blue-1 text-ink-blue-7' : 'bg-surface-gray-2 text-ink-gray-6'" data-testid="event-rel">{{ relDay(e) }}</span></div>
                 <!-- the registered people as the Client initials of every event card, in the same gray (product owner, 14 Dec 2026: the
                      Frappe CRM look); attendance is in the tooltip, and who was absent and why in one line below -->
                 <div v-if="bulkOf(e).lines.length" class="mt-2 flex items-center gap-1 text-xs text-ink-gray-5" data-testid="record-bulk-people">Client
@@ -136,9 +216,13 @@ function meetLine(e) {
               <div>
                 <div class="flex items-center gap-1.5 text-sm text-ink-gray-6"><span class="size-2 rounded-full" :class="dot[EVENT_COLOR[e.type]]" />{{ e.type }}</div>
                 <div class="mt-1 flex items-center text-base font-medium text-ink-gray-9"><span class="min-w-0">{{ e.title }}</span></div>
-                <div class="mt-0.5 text-sm text-ink-gray-6">{{ e.meeting?.tba ? 'Date to be announced' : e.allDay ? 'All Day' : `${fmtTimeShort(e.start)} – ${fmtTimeShort(e.end)}` }}<template v-if="!e.meeting?.tba"> · {{ fmtDayDate(e.start) }}</template></div>
+                <div class="mt-0.5 text-sm text-ink-gray-6">{{ e.meeting?.tba ? 'Date to be announced' : e.allDay ? 'All Day' : `${fmtTimeShort(e.start)} – ${fmtTimeShort(e.end)}` }}<template v-if="!e.meeting?.tba"> · {{ fmtDayDate(e.start) }}</template><template v-if="duration(e) && !e.allDay"> · {{ duration(e) }}</template><span v-if="relDay(e)" class="ml-1.5 rounded-4 px-1.5 py-px text-xs" :class="isUpcoming(e) ? 'bg-surface-blue-1 text-ink-blue-7' : 'bg-surface-gray-2 text-ink-gray-6'" data-testid="event-rel">{{ relDay(e) }}</span></div>
                 <div v-if="meetLine(e)" class="mt-1 flex items-center gap-1.5 text-sm text-ink-gray-7" data-testid="event-meeting-line"><span v-if="e.cancelled" class="text-ink-red-7">Cancelled · </span>{{ meetLine(e).text }}<template v-if="meetLine(e).rec"><span class="lucide-audio-lines size-3.5 text-ink-gray-6" aria-label="Recording" /><span class="tabular-nums">{{ meetLine(e).rec }}</span></template></div>
-                <MeetStatusPill v-if="recordingNeed(e) === 'missing'" class="mt-1" :text="RECORDING_MISSING" tone="failed" data-testid="recording-missing-pill" />
+                <!-- recording missing: Upload opens the file picker right on the card, no event window (product owner, 31 Dec 2026) -->
+                <div v-if="recordingNeed(e) === 'missing'" class="mt-1 flex flex-wrap items-center gap-2">
+                  <MeetStatusPill :text="RECORDING_MISSING" tone="failed" data-testid="recording-missing-pill" />
+                  <span v-if="canUploadRecording(e)" @click.stop @keydown.stop><UploadRecording :event="e" compact :hint="false" button-testid="card-upload" /></span>
+                </div>
                 <div v-if="e.clientNames?.length" class="mt-2 flex items-center gap-1 text-xs text-ink-gray-5">Client
                   <PersonTip v-for="n in e.clientNames" :key="n" :name="n"><span class="flex size-6 items-center justify-center rounded-full bg-surface-gray-3 text-2xs text-ink-gray-7">{{ initials(n) }}</span></PersonTip>
                 </div>
@@ -152,6 +236,6 @@ function meetLine(e) {
       </li>
     </ol>
     <EventModal v-model:open="createOpen" :client-id="client.id" />
-    <EventModal v-model:open="editOpen" :client-id="client.id" :event="editEvent" :auto-upload="autoUpload" :view-only="editView" :title="editView ? 'Event details' : 'Update Event'" submit-label="Update" />
+    <EventModal v-model:open="editOpen" :client-id="client.id" :event="editEvent" :view-only="editView" :title="editView ? 'Event details' : 'Update Event'" submit-label="Update" />
   </div>
 </template>

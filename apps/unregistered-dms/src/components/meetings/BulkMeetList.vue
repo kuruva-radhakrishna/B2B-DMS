@@ -77,7 +77,7 @@ const EMPTY = { upcoming: 'No bulk meet is scheduled.', live: 'No bulk meet is r
       <BulkDefaults v-if="tab === 'defaults'" />
       <template v-else>
         <div v-if="loading && !list.length" class="space-y-2" aria-busy="true" aria-label="Loading bulk meets"><div v-for="i in 4" :key="i" class="h-10 animate-pulse rounded-6 bg-surface-gray-2" /></div>
-        <p v-else-if="!list.length" class="py-10 text-center text-base text-ink-gray-6" data-testid="meets-empty">{{ EMPTY[tab] }}<template v-if="tab === 'upcoming' && manage"> Create the next one.</template></p>
+        <p v-else-if="!list.length" class="py-10 text-center text-base text-ink-gray-6" data-testid="meets-empty">{{ EMPTY[tab] }}<template v-if="tab === 'upcoming' && manage"> <button type="button" class="font-medium text-ink-gray-9 underline" data-testid="meets-empty-create" @click="router.push('/events/bulk/new')">Create a 1-Many meet</button></template></p>
         <!-- phone: one card per meet -->
         <ul v-if="list.length" class="divide-y divide-outline-gray-1 rounded-8 border border-outline-gray-2 sm:hidden" data-testid="meets-cards">
           <li v-for="m in list" :key="m.meetId" class="cursor-pointer px-3 py-2.5" @click="open(m)">

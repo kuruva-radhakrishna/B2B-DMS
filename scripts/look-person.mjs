@@ -19,7 +19,7 @@ await page.locator('tbody tr').first().click(); await page.waitForTimeout(5000)
 await page.getByText('Data', { exact: true }).first().click(); await page.waitForTimeout(2500)
 const tag = BASE.includes('5176') ? 'r' : 'p'
 // open each section by its heading and screenshot it
-for (const name of ['Professional', 'Spouse', 'Parents', 'Children', 'Behavior', 'Vehicle']) {
+for (const name of ['Employment', 'Spouse', 'Parents', 'Children', 'Behavior', 'Vehicle']) {
   const h = page.getByText(new RegExp(name, 'i')).filter({ visible: true }).first()
   if (!(await h.count())) { console.log(`${name}: heading not found`); continue }
   await h.scrollIntoViewIfNeeded(); await h.click().catch(() => {}); await page.waitForTimeout(600)

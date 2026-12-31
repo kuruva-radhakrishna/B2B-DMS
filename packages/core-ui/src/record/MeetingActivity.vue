@@ -72,6 +72,7 @@ const bar = { attended: 'bg-surface-green-7', live: 'bg-surface-blue-7', progres
             <td class="whitespace-nowrap px-2.5 py-2"><MeetStatusPill :text="STATUS[r.status].text" :tone="STATUS[r.status].tone" :title="r.note || STATUS[r.status].text" />
               <div v-if="r.recording === 'missing'" class="mt-1"><MeetStatusPill :text="RECORDING_MISSING" tone="failed" data-testid="recording-missing-pill" /></div>
               <div v-else-if="r.recording === 'noshow'" class="mt-1 text-xs text-ink-gray-5">{{ RECORDING_NO_SHOW }}</div>
+              <div v-if="r.verify" class="mt-1 text-xs" :class="/^Verified|^Known/.test(r.verify) ? 'text-ink-green-7' : r.verify === 'Unverified guest' ? 'text-ink-amber-8' : 'text-ink-gray-6'" data-testid="meeting-activity-verify">{{ r.verify }}</div>
             </td>
             <td class="min-w-28 whitespace-nowrap px-2.5 py-2">
               <template v-if="r.pct != null">
@@ -81,7 +82,7 @@ const bar = { attended: 'bg-surface-green-7', live: 'bg-surface-blue-7', progres
               <span v-else class="text-xs text-ink-gray-5">{{ r.total ? `- / ${r.total} min` : '-' }}</span>
             </td>
             <td class="whitespace-nowrap px-2.5 py-2 tabular-nums text-ink-gray-7">
-              <template v-if="r.join">{{ fmtTimeShort(r.join) }} → {{ r.leave ? fmtTimeShort(r.leave) : 'in progress' }}</template>
+              <template v-if="r.join">{{ fmtTimeShort(r.join) }} → {{ r.leave ? fmtTimeShort(r.leave) : 'in progress' }}<div v-if="r.sessions > 1" class="text-xs text-ink-gray-5">{{ r.sessions }} sessions (rejoined)</div></template>
               <span v-else class="text-ink-gray-5">-</span>
             </td>
             <td class="whitespace-nowrap px-2.5 py-2 text-ink-gray-7">{{ r.invitedBy || '-' }}</td>

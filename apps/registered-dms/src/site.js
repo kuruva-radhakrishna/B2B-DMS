@@ -8,6 +8,6 @@ export const SITE = {
   home: '/investors',
   homeLabel: 'Registered BAs',
   homeIcon: 'lucide-banknote',
-  loginTitle: 'Login to Registered B2B',
+  loginTitle: 'Login', // the badge above already names the site (30 Dec 2026)
   other: 'Prospect B2B',
 }

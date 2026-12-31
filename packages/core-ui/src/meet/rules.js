@@ -13,6 +13,11 @@ export const isOneToOne = (kind) => kind === 'one_now' || kind === 'one_later'
 export const ONBOARDING_TYPES = ['1-1 Intro', 'Portal Training']
 export const VIDEO_TYPES = ['Video Conference', ...ONBOARDING_TYPES]
 export const isVideoType = (t) => VIDEO_TYPES.includes(t)
+// product owner, 30 Dec 2026: a 1-1 Intro or Portal Training happens online (Google Meet: the recording, transcript, Gemini
+// notes and chat come by themselves) or in person (at the BA's office or ours: the RM uploads the recording, notes optional).
+// How it happens decides which files the meeting has.
+export const IN_PERSON_KIND = { value: 'in_person', label: 'In person', help: "At the BA's office or ours. Upload the recording afterwards." }
+export const vcKindsFor = (type) => (ONBOARDING_TYPES.includes(type) ? [...VC_KINDS, IN_PERSON_KIND] : VC_KINDS)
 /** An onboarding meeting: by its type, or by the tag an older In-Person event still carries. */
 export const isOnboardingEvent = (e) => ONBOARDING_TYPES.includes(e?.type) || ONBOARDING_TYPES.includes(e?.tag)
 /** Older data: a Video Conference tagged 1-1 Intro / Portal Training takes that type (an In-Person Meeting keeps its type and tag). True when changed. */

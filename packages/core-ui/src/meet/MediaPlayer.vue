@@ -2,7 +2,7 @@
 // Meeting recording player (docs/MEETINGS_V3_REPORT.md): the call player's controls (play/pause, seek, speed, time) for audio,
 // the same controls in a video frame with full screen for video. The short-lived playback link is asked for on the first
 // play (`load`), so the website checks access and logs the play first. Download only when `canDownload` (Admin, MEET-02).
-import { ref, computed, onBeforeUnmount } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import DataSelect from '@mh/core-ui/components/DataSelect.vue'
 
 const props = defineProps({
@@ -11,6 +11,7 @@ const props = defineProps({
   duration: Number, // seconds, as reported (shown before loading)
   canDownload: Boolean,
   label: String, // e.g. "Zoom · 27 Dec · 69 min"
+  autoplay: Boolean, // opened by a "Play recording" button: start at once, no second click (product owner, 30 Dec 2026)
 })
 const el = ref(null); const box = ref(null)
 const src = ref(''); const error = ref(''); const busy = ref(false)
@@ -48,6 +49,7 @@ async function seekTo(sec) {
   if (m.readyState >= 1) go(); else m.addEventListener('loadedmetadata', go, { once: true })
 }
 defineExpose({ seekTo })
+onMounted(() => { if (props.autoplay) toggle() })
 const pct = computed(() => (len.value ? (cur.value / len.value) * 100 : 0))
 onBeforeUnmount(() => el.value?.pause())
 </script>

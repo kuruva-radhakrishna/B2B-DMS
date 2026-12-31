@@ -1,5 +1,5 @@
 <script setup>
-// The Data tab's "Profile" section, used by both websites. Edits a draft; "Save Profile" hands it to the app, which
+// The Data tab's "Practice & Discovery" section (key profile), used by both websites. Edits a draft; "Save" hands it to the app, which
 // writes it to the record and logs the activity. Saves at once (no approval), like the other record detail fields.
 import { ref, computed, watch } from 'vue'
 import { Button } from 'frappe-ui'
@@ -31,7 +31,7 @@ const chipGroups = [['pitchGaps', 'Product Gaps / Pitch Focus', PITCH_GAPS], ['r
 <template>
   <div class="space-y-4" data-testid="ba-profile">
     <div>
-      <div class="mb-2 text-sm text-ink-gray-6">Profile / Profession</div>
+      <div class="mb-2 text-sm text-ink-gray-6">Profession</div>
       <div class="grid grid-cols-1 gap-x-4 gap-y-2.5 min-[480px]:grid-cols-2 sm:grid-cols-3">
         <label v-for="p in BA_PROFILES" :key="p" class="flex items-center gap-2 text-sm text-ink-gray-7">
           <input type="checkbox" class="rounded-1" :disabled="disabled" :checked="draft.profiles.includes(p)" @change="toggle(draft, 'profiles', BA_PROFILES, p)" />{{ p }}
@@ -99,7 +99,7 @@ const chipGroups = [['pitchGaps', 'Product Gaps / Pitch Focus', PITCH_GAPS], ['r
 
     <div v-if="!disabled && dirty" class="flex justify-end gap-2">
       <Button variant="ghost" label="Discard" data-testid="profile-discard" @click="reset" />
-      <Button variant="solid" label="Save Profile" data-testid="profile-save" @click="save" />
+      <Button variant="solid" label="Save" data-testid="profile-save" @click="save" />
     </div>
   </div>
 </template>

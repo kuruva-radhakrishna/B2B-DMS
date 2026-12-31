@@ -32,19 +32,21 @@ const L = useList(source, {
   upcomingKeys: ['due'],
   quickMatch: {
     view: (r, v) => (v === 'assigned' ? r.assignedTo === db.sessionUserId : r.createdBy === db.sessionUserId),
-    due: (r, v) => {
-      if (v === 'overdue') return r.due && r.due < Date.now() && !['Completed', 'Rejected'].includes(r.status)
-      if (v === 'today') return r.due && r.due >= endOfToday() - DAY && r.due <= endOfToday()
-      if (v === 'week') return r.due && r.due >= Date.now() && r.due <= Date.now() + 7 * DAY
-      return true
-    },
+    // the B2C date filter (31 Dec 2026); Overdue counts open tasks only
+    due: (r, v) => !!r.due && r.due >= v.from && r.due <= v.to && (v.range !== 'overdue' || !['Completed', 'Rejected'].includes(r.status)),
   },
 })
 const quick = [
   { key: 'view', label: 'Tasks', options: [{ label: 'Assigned to me', value: 'assigned' }, { label: 'Created by me', value: 'created' }] },
   { key: 'priority', label: 'Priority', options: TASK_PRIORITIES },
   { key: 'status', label: 'Status', options: ['To-Do', 'In Progress', 'Completed', 'Rejected', 'Expired'] },
-  { key: 'due', label: 'Due Date', options: [{ label: 'Overdue', value: 'overdue' }, { label: 'Today', value: 'today' }, { label: 'Next 7 days', value: 'week' }] },
+  { key: 'due', label: 'Due Date', date: true, future: true, presets: {
+    overdue: ['Overdue', () => [0, Date.now() - 1]],
+    today: ['Today', () => [endOfToday() - DAY + 1, endOfToday()]],
+    tomorrow: ['Tomorrow', () => [endOfToday() + 1, endOfToday() + DAY]],
+    next7: ['Next 7 days', () => [Date.now(), endOfToday() + 6 * DAY]],
+    thisMonth: ['This month', () => { const d = new Date(); return [new Date(d.getFullYear(), d.getMonth(), 1).getTime(), new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime() - 1] }],
+  } },
 ]
 const columns = [
   { key: 'title', label: 'Title', width: '260px' }, { key: 'status', label: 'Status' }, { key: 'priority', label: 'Priority' }, { key: 'due', label: 'Due Date' },

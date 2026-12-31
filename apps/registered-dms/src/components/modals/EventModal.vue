@@ -6,7 +6,7 @@ import { roleLabel } from '@/utils/labels'
 import EventNotifications from '@/components/EventNotifications.vue'
 import AttendeePicker from '@/components/AttendeePicker.vue'
 import { timeOptions, TIME_FORMAT, todayIso, nextMinute, pastReason } from '@/utils/timeOptions'
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, nextTick } from 'vue'
 import { Dialog, Button, FormControl, Switch, MultiSelect, Combobox, toast } from 'frappe-ui'
 import { useDb } from '@/stores/db'
 import { EVENT_TYPES } from '@/data/masters'
@@ -17,18 +17,19 @@ import { clientName, fullName } from '@/services/lifecycle'
 import { visibleUserIds } from '@/services/access'
 import { toInputDate, toInputTime, combineDateTime } from '@/utils/format'
 // meetings: the Video Conference choice (1-1 now / later), 1-1 meetings, cancelling
-import { VC_KINDS, VIDEO_TYPES, isVideoType, isOneToOne, meetWhen } from '@mh/core-ui/meet/rules.js'
+import { VC_KINDS, VIDEO_TYPES, isVideoType, isOneToOne, meetWhen, vcKindsFor } from '@mh/core-ui/meet/rules.js'
 import { refreshMeets, createOneToOneEvent, updateOneToOne, cancelMeetingEvent, canCancelMeeting, canCreateMeetingLink, defaultOneToOneAttendees, emailOf, meetingPeople } from '@/services/meetings'
 import { useRouter } from 'vue-router'
 // docs/MEETINGS_V3_REPORT.md: compact meeting rows (link, attendance, recording) above Description, only for meetings
 import MeetingRows from '@/components/meetings/MeetingRows.vue'
+import RecordingPanel from '@/components/meetings/RecordingPanel.vue'
 import AvailabilityDay from '@/components/meetings/AvailabilityDay.vue'
 // docs/MEETINGS_V3_REPORT.md: a client group's Bulk Meet event (interest); since 10 Dec 2026 made by a tick on any event, not a type
 import BulkMeetEvent from '@/components/meetings/BulkMeetEvent.vue'
 import { openMeetsFor, bulkMeetEventOf, addToBulkMeet, interestBlock } from '@/services/meetings'
 // docs/MEETINGS_V3_REPORT.md: who can be added, Ask TL, the availability check, the Meeting ready sheet and the composer
 import OneLinkForm from '@/components/meetings/OneLinkForm.vue'
-import { allowedAttendeeIds, canAskTlForAdmin, askTlForAdmin, availabilityFor, clashText } from '@/services/meetings'
+import { onboardingRunners, allowedAttendeeIds, canAskTlForAdmin, askTlForAdmin, availabilityFor, clashText } from '@/services/meetings'
 // product owner, 9–10 Dec 2026: internal meetings on Google Meet; after a meeting only its title and description change
 import { createInternalMeeting, updateInternalMeeting, internalAttendeeIds, meetingOver, saveMeetingWrapUp } from '@/services/meetings'
 import { clock12 } from '@mh/core-ui/meet/bulk.js'
@@ -46,6 +47,8 @@ const props = defineProps({
   viewOnly: Boolean, // someone who can't change it still sees it (21 Dec 2026: a click must never do nothing)
   showRecordLink: Boolean, // opened from the Events list: "Open client record" in a new browser tab (28 Dec 2026)
 })
+// Recording & files beside the form, in the same window ({ autoplay } while open; product owner, 30 Dec 2026)
+const rec = ref(null)
 const bulkRef = ref(null); const bulkDirty = ref(0) // Bulk Meet: unsaved reasons (Save replaces Close)
 const open = defineModel('open', { default: false })
 const emit = defineEmits(['created', 'cancel'])
@@ -61,7 +64,7 @@ const blank = () => {
   const s = nextMinute() // never in the past
   const e = new Date(s.getTime() + 2 * 60000) // default length 2 minutes (product owner, 13 Nov 2026)
   return { type: 'Call Follow-up', title: '', allDay: false, date: toInputDate(s), startT: toInputTime(s), endT: toInputTime(e), clientId: props.clientId || '', clientNames: [], attendees: [db.sessionUserId], description: '', notifications: defaultNotifications(),
-    vc: '', memberKey: '', extraKeys: [], duration: 30, sendInvite: true, online: true }
+    vc: '', memberKey: '', extraKeys: [], duration: 30, sendInvite: false, sendUpdates: 'none', saveContacts: true, online: true }
 }
 const f = ref(blank())
 const busyClash = computed(() => {
@@ -73,14 +76,15 @@ watch(open, (v) => {
   if (!v) return
   error.value = ''
   loadOtherBusy(db.sessionUserId) // F4: the other website's busy times of the signed-in user
+  rec.value = null
   stage.value = 'form'; made.value = null; cancelling.value = false; cancelReason.value = ''; retryable.value = false; askAdmin.value = false; clashOk.value = false
   refreshMeets() // the company's bulk meets, for the "Interested in …" ticks
   if (props.event) {
     const e = props.event
     const m = e.meeting || {}
     f.value = { type: e.type, title: e.title, allDay: e.allDay, date: toInputDate(e.start), startT: toInputTime(e.start), endT: toInputTime(e.end), clientId: e.clientId || '', clientNames: [...(e.clientNames || [])], attendees: [...e.attendees], description: e.description || '', notifications: notificationsOf(e),
-      vc: ['one_now', 'one_later'].includes(m.kind) ? m.kind : '',
-      memberKey: m.clientMemberKey || '', extraKeys: (m.memberKeys || []).filter((k) => k !== m.clientMemberKey), duration: m.duration || Math.max(5, Math.round((e.end - e.start) / 60000)), sendInvite: !!m.sendClientInvite, online: m.kind === 'internal' }
+      vc: ['one_now', 'one_later'].includes(m.kind) || (m.kind === 'in_person' && isVideoType(e.type)) ? m.kind : '',
+      memberKey: m.clientMemberKey || '', extraKeys: (m.memberKeys || []).filter((k) => k !== m.clientMemberKey), duration: m.duration || Math.max(5, Math.round((e.end - e.start) / 60000)), sendInvite: !!m.sendClientInvite, sendUpdates: m.sendUpdates || (m.sendClientInvite ? 'externalOnly' : 'none'), saveContacts: (m.contactSync || [])[0]?.status !== 'not_synced', online: m.kind === 'internal' }
 
   } else f.value = blank()
 })
@@ -133,8 +137,9 @@ const linkable = computed(() => {
 // and that TL's team, are not offered (product owner, 13 Nov 2026).
 const attendeeOptions = computed(() => {
   const me = db.me
-  const oneOk = isOne.value || isInternal.value ? new Set([me.id, ...(isInternal.value ? internalAttendeeIds() : allowedAttendeeIds()), ...(props.event?.attendees || [])]) : null // V3 §6.1 for a 1-1 and an internal meeting (people already in it stay)
-  return db.users.filter((u) => u.active && (oneOk ? oneOk.has(u.id) : (u.id === me.id || u.id === me.reportsTo || u.reportsTo === me.id || (me.role === 'IS' && me.reportsTo && u.reportsTo === me.reportsTo)))).map((u) => ({ label: `${u.name} (${roleLabel(u.role)})`, name: u.name, sub: `${u.mhf_id} · ${roleLabel(u.role)}`, value: u.id }))
+  const runners = new Set(onboardingRunners(f.value.type, f.value.clientId).allowed) // 1-1 Intro / Portal Training: the seniors who run them (30 Dec 2026)
+  const oneOk = isOne.value || isInternal.value ? new Set([me.id, ...(isInternal.value ? internalAttendeeIds() : allowedAttendeeIds()), ...(props.event?.attendees || []), ...runners]) : null // V3 §6.1 for a 1-1 and an internal meeting (people already in it stay)
+  return db.users.filter((u) => u.active && (oneOk ? oneOk.has(u.id) : (u.id === me.id || u.id === me.reportsTo || u.reportsTo === me.id || runners.has(u.id) || (me.role === 'IS' && me.reportsTo && u.reportsTo === me.reportsTo)))).map((u) => ({ label: `${u.name} (${roleLabel(u.role)})`, name: u.name, sub: `${u.mhf_id} · ${roleLabel(u.role)}`, value: u.id }))
 })
 // End time: picking a start always sets the end to start + 2 minutes (the default length); the end can then be
 // changed, its list offering only times after the start (product owner, 13 Nov 2026).
@@ -219,8 +224,22 @@ watch(() => f.value.vc, (v, old) => {
     if (v === 'one_later') { const q = 15 * 60000; const t = new Date(Math.ceil((Date.now() + 5 * 60000) / q) * q); f.value.date = toInputDate(t); f.value.startT = toInputTime(t) } // a 1-1 later starts on the next quarter hour, never a minute away
   }
 })
-watch(() => f.value.type, (t) => { if (!isVideoType(t) && !props.event) f.value.vc = '' })
-watch(() => f.value.memberKey, () => { if (!props.event) f.value.sendInvite = !!memberEmail.value }) // DECISION-MEET-V1-10 (default, confirm): ticked when the client has an email
+watch(() => f.value.type, (t) => { if (!props.event && (!isVideoType(t) || !vcKinds.value.some((k) => k.value === f.value.vc))) f.value.vc = '' })
+// 1-1 Intro / Portal Training: how it happens - online (Google Meet) or in person (product owner, 30 Dec 2026)
+const vcKinds = computed(() => vcKindsFor(f.value.type))
+const inPersonVC = computed(() => isVC.value && f.value.vc === 'in_person')
+watch(() => f.value.vc, (v) => { if (v === 'in_person' && !props.event) { f.value.allDay = false; f.value.duration = 45; f.value.endT = toHHMM(toMin(f.value.startT) + 45) } })
+// who runs it, pre-selected without a word (product owner, 30 Dec 2026): a 1-1 Intro by someone one or two levels above the
+// BA's RM; a Portal Training by a TL or above in the RM's line, or L&D. Anyone already picked from that group is kept.
+watch(() => [f.value.type, f.value.vc, f.value.clientId], () => {
+  if (props.event || !f.value.vc) return
+  const r = onboardingRunners(f.value.type, f.value.clientId); if (!r.preset.length) return
+  if (f.value.attendees.some((id) => r.allowed.includes(id))) return // already run by someone allowed (the creator too, e.g. L&D)
+  f.value.attendees = [...new Set([db.sessionUserId, ...f.value.attendees.filter((id) => id === db.sessionUserId), ...r.preset])]
+}, { flush: 'post' })
+// 31 Dec 2026: Google's own invite emails are off by default (the DMS sends its branded WhatsApp + email); the choice sets sendInvite
+watch(() => f.value.sendUpdates, (v) => { f.value.sendInvite = v !== 'none' && !!memberEmail.value })
+const SEND_UPDATES = [{ value: 'none', label: 'None: the DMS sends its own WhatsApp and email' }, { value: 'externalOnly', label: 'Only people outside Money Honey' }, { value: 'all', label: 'Everyone, colleagues too' }]
 watch(client, () => { if (!props.event && !persons.value.some((m) => m.key === f.value.memberKey)) f.value.memberKey = persons.value[0]?.key || '' })
 // ---------------------------------------------------------------- Bulk Meet (§5.2)
 
@@ -264,6 +283,8 @@ const showDay = ref(false)
 const availStart = computed(() => (f.value.vc === 'one_now' && !props.event ? Date.now() : combineDateTime(f.value.date, f.value.startT)))
 const clashLine = computed(() => avail.value.busy.length === 1 ? `${avail.value.busy[0].name} is busy at this time. Schedule anyway?` : `${avail.value.busy.map((b) => b.name).join(', ')} are busy at this time. Schedule anyway?`)
 const cancelling = ref(false); const cancelReason = ref('')
+// the reason box is at the bottom: bring it into view and put the cursor in it
+watch(cancelling, (v) => { if (v) nextTick(() => document.querySelector('[data-testid="meeting-cancel-reason"] textarea, textarea[data-testid="meeting-cancel-reason"]')?.focus()) })
 
 async function copyLink(url) { try { await navigator.clipboard.writeText(url) } catch { /* plain http on a LAN address */ } toast.success('Link copied') }
 // Send link (21 Dec 2026): WhatsApp, email or both, to the number and email picked from the person's own (OneLinkForm)
@@ -298,13 +319,13 @@ async function submitMeeting() {
     const startOf = () => combineDateTime(f.value.date, f.value.startT)
     if (props.event) {
       const e = props.event
-      const r = await updateOneToOne(e, { type: f.value.type, start: startOf(), duration: Number(f.value.duration), attendees: f.value.attendees, memberKey: f.value.memberKey, memberKeys: [f.value.memberKey, ...(f.value.extraKeys || [])], sendClientInvite: f.value.sendInvite, title: f.value.title.trim() || e.title, description: f.value.description })
+      const r = await updateOneToOne(e, { type: f.value.type, start: startOf(), duration: Number(f.value.duration), attendees: f.value.attendees, memberKey: f.value.memberKey, memberKeys: [f.value.memberKey, ...(f.value.extraKeys || [])], sendClientInvite: f.value.sendInvite, sendUpdates: f.value.sendUpdates, saveContacts: f.value.saveContacts, title: f.value.title.trim() || e.title, description: f.value.description })
       if (!r.ok) { error.value = r.message; retryable.value = r.code === 'PROVIDER_DOWN'; return }
 
       toast.success('Meeting updated'); open.value = false; return
     }
     const r = await createOneToOneEvent({ clientId: f.value.clientId, type: f.value.type, kind: f.value.vc, start: f.value.vc === 'one_now' ? null : startOf(), duration: Number(f.value.duration), memberKey: f.value.memberKey, memberKeys: f.value.extraKeys || [],
-        attendees: f.value.attendees, sendClientInvite: f.value.sendInvite, title: f.value.title, description: f.value.description, notifications: f.value.notifications.map((n) => ({ ...n })),
+        attendees: f.value.attendees, sendClientInvite: f.value.sendInvite, sendUpdates: f.value.sendUpdates, saveContacts: f.value.saveContacts, title: f.value.title, description: f.value.description, notifications: f.value.notifications.map((n) => ({ ...n })),
         askAdmin: askAdmin.value, clashes: clashOk.value ? avail.value.busy.map((b) => b.userId) : [] })
     if (!r.ok) { error.value = r.message; retryable.value = r.code === 'PROVIDER_DOWN'; return }
     made.value = r.event; stage.value = 'result'
@@ -326,14 +347,14 @@ function submit() {
   if (newBulk.value) return submitBulk()
   if (over.value) return saveWrapUp()
   if (internalOnline.value) return submitInternal()
-  if (isVC.value && !props.event && !f.value.vc) { error.value = 'Choose how: 1-1 meeting now or 1-1 meeting later.'; return }
+  if (isVC.value && !props.event && !f.value.vc) { error.value = vcKinds.value.length > 2 ? 'Choose how: online now, online later or in person.' : 'Choose how: 1-1 meeting now or 1-1 meeting later.'; return }
   if (isOne.value) return submitMeeting()
   try {
     const start = combineDateTime(f.value.date, f.value.allDay ? '00:00' : f.value.startT)
     const end = combineDateTime(f.value.date, f.value.allDay ? '23:59' : f.value.endT)
     // nothing in the past: a new event, or an opened one whose date or time was changed
     if (!props.event || start !== props.event.start) { const why = f.value.allDay ? (f.value.date < todayIso() ? 'Date must be today or later.' : '') : pastReason(start); if (why) { error.value = why; return } }
-    const payload = { ...(f.value.type === 'In-Person Meeting' && !props.event ? { meeting: { kind: 'in_person' } } : {}), type: f.value.type, title: f.value.title, allDay: f.value.allDay, start, end, clientId: f.value.clientId || null, clientNames: f.value.clientNames, attendees: f.value.attendees.length ? f.value.attendees : [db.sessionUserId], description: f.value.description, notifications: f.value.notifications.map((n) => ({ ...n })), reminders: f.value.notifications.filter((n) => n.type === 'Notification').map(toMinutes) }
+    const payload = { ...((f.value.type === 'In-Person Meeting' || inPersonVC.value) && !props.event ? { meeting: { kind: 'in_person' } } : {}), type: f.value.type, title: f.value.title, allDay: f.value.allDay, start, end, clientId: f.value.clientId || null, clientNames: f.value.clientNames, attendees: f.value.attendees.length ? f.value.attendees : [db.sessionUserId], description: f.value.description, notifications: f.value.notifications.map((n) => ({ ...n })), reminders: f.value.notifications.filter((n) => n.type === 'Notification').map(toMinutes) }
     if (props.event) { updateEvent(props.event, payload); publishBusy(); toast.success('Event updated'); open.value = false; return }
     const wasPool = client.value?.stage === 'Pool'
     const e = createEvent(payload)
@@ -347,7 +368,7 @@ function submit() {
 function cancel() { open.value = false; emit('cancel') }
 </script>
 <template>
-  <Dialog v-model:open="open" :title="stage === 'result' ? 'Meeting ready' : stage === 'compose' ? 'Send the meeting link' : isBulkEvent ? 'Bulk meet' : title" :size="isBulkEvent ? '3xl' : meetingEvent ? '2xl' : 'xl'" :dismissible="dismissible">
+  <Dialog v-model:open="open" :title="stage === 'result' ? 'Meeting ready' : stage === 'compose' ? 'Send the meeting link' : isBulkEvent ? 'Bulk meet' : title" :size="isBulkEvent ? '3xl' : rec ? '6xl' : meetingEvent ? '2xl' : 'xl'" :dismissible="dismissible">
     <div v-if="stage === 'result' && made" class="space-y-3 text-base" data-testid="meeting-result">
       <div data-testid="meeting-ready">
         <div class="text-ink-gray-8" data-testid="ready-when">{{ readyWhen }}</div>
@@ -386,12 +407,8 @@ function cancel() { open.value = false; emit('cancel') }
       <p class="text-sm text-ink-gray-6">The record is added to the meet. Next you register the people who are joining, then send each their own link.</p>
       <p v-if="error" class="text-sm text-ink-red-7">{{ error }}</p>
     </div>
-    <div v-else class="space-y-4" :inert="viewOnly || null" :data-testid="over ? 'meeting-over' : null">
-      <div v-if="cancelling" class="space-y-2 rounded-6 border border-outline-gray-2 p-3" data-testid="meeting-cancel">
-        <label class="block text-sm text-ink-gray-7">Why is this meeting cancelled? <span class="text-ink-red-5">*</span></label>
-        <FormControl v-model="cancelReason" type="textarea" :rows="2" placeholder="Reason" />
-        <div class="flex justify-end gap-2"><Button label="Keep the meeting" @click="cancelling = false" /><Button variant="solid" theme="red" label="Cancel meeting" :disabled="!cancelReason.trim()" :loading="saving" data-testid="meeting-cancel-confirm" @click="confirmCancel" /></div>
-      </div>
+    <div v-else :class="rec && event ? 'grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]' : ''">
+    <div class="space-y-4" :inert="viewOnly || null" :data-testid="over ? 'meeting-over' : null">
       <div class="grid grid-cols-1 items-center gap-x-4 gap-y-1.5 text-base sm:grid-cols-[110px_1fr] sm:gap-y-4">
         <label class="text-ink-gray-6">Title <span class="text-ink-red-5">*</span></label>
         <div class="flex flex-col gap-2 sm:flex-row">
@@ -404,18 +421,18 @@ function cancel() { open.value = false; emit('cancel') }
         <template v-if="isVC && !event">
           <label class="self-start pt-2 text-ink-gray-6">How <span class="text-ink-red-5">*</span></label>
           <div class="grid gap-1.5" role="radiogroup" aria-label="How" data-testid="vc-choice">
-            <label v-for="k in VC_KINDS" :key="k.value" class="flex items-start gap-2.5 rounded-6 border px-3 py-2"
-              :class="[f.vc === k.value ? 'border-outline-gray-4 bg-surface-gray-1' : 'border-outline-gray-2', !canLink ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:bg-surface-gray-1']" :data-testid="`vc-${k.value}`">
-              <input v-model="f.vc" type="radio" name="vc-kind" :value="k.value" class="mt-1" :disabled="!canLink" />
-              <span><span class="block text-base text-ink-gray-8">{{ k.label }}</span><span class="block text-sm text-ink-gray-6">{{ !canLink ? 'You do not have permission to create meeting links.' : k.help }}</span></span>
+            <label v-for="k in vcKinds" :key="k.value" class="flex items-start gap-2.5 rounded-6 border px-3 py-2"
+              :class="[f.vc === k.value ? 'border-outline-gray-4 bg-surface-gray-1' : 'border-outline-gray-2', !canLink && k.value !== 'in_person' ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:bg-surface-gray-1']" :data-testid="`vc-${k.value}`">
+              <input v-model="f.vc" type="radio" name="vc-kind" :value="k.value" class="mt-1" :disabled="!canLink && k.value !== 'in_person'" />
+              <span><span class="block text-base text-ink-gray-8">{{ k.label }}</span><span class="block text-sm text-ink-gray-6">{{ !canLink && k.value !== 'in_person' ? 'You do not have permission to create meeting links.' : k.help }}</span></span>
             </label>
           </div>
         </template>
         <template v-else-if="isVC && event && f.vc">
           <label class="text-ink-gray-6">How</label>
-          <div class="text-base text-ink-gray-8">{{ VC_KINDS.find((k) => k.value === f.vc)?.label }}</div>
+          <div class="text-base text-ink-gray-8">{{ vcKinds.find((k) => k.value === f.vc)?.label }}</div>
         </template>
-        <template v-if="!isOne && !internalOnline">
+        <template v-if="!isOne && !internalOnline && !inPersonVC">
         <label class="text-ink-gray-6">All Day</label>
         <Switch v-model="f.allDay" :inert="over || undefined" :class="over ? 'opacity-60' : ''" />
         </template>
@@ -426,12 +443,16 @@ function cancel() { open.value = false; emit('cancel') }
           <div :inert="over || undefined" :class="over ? 'opacity-60' : ''"><MultiSelect v-model="clientKeys" :options="memberOptions" placeholder="Who from the record joins" data-testid="one-member" /></div>
           <template v-if="!over && f.memberKey">
           <span />
-          <label class="flex items-start gap-2 text-sm" :class="memberEmail ? 'text-ink-gray-8' : 'text-ink-gray-5'">
-            <input v-model="f.sendInvite" type="checkbox" class="mt-0.5" :disabled="!memberEmail" data-testid="one-invite" />
-            <span>Also send a Google Calendar invite to {{ inviteName }}'s email<span v-if="!memberEmail"> (no email saved)</span>
-              <!-- V4 §4.1: without the invite the client knocks and the IS (host) admits them -->
-              <span class="mt-0.5 block text-xs text-ink-gray-6" data-testid="one-invite-hint">If you don't send the invite, the client will ask to join and you'll need to admit them.</span></span>
-          </label>
+          <!-- 31 Dec 2026: Google Calendar invite emails (sendUpdates) and saving the invited email to the host's Google Contacts -->
+          <div class="space-y-2 text-sm" data-testid="one-invite-options">
+            <div><span class="mb-1 block text-xs text-ink-gray-6">Google Calendar invite emails</span>
+              <DataSelect v-model="f.sendUpdates" :options="SEND_UPDATES" :clearable="false" :disabled="!memberEmail" data-testid="one-send-updates" /></div>
+            <p class="text-xs text-ink-gray-6" data-testid="one-invite-hint">{{ !memberEmail ? `No email saved for ${inviteName}: they'll ask to join and you admit them.` : f.sendUpdates === 'none' ? "Google sends nothing. If the client isn't signed in with this email, they'll ask to join and you admit them." : `Google also emails the invite to ${f.sendUpdates === 'all' ? 'everyone on the meeting' : inviteName}.` }}</p>
+            <label class="flex items-start gap-2" :class="memberEmail ? 'text-ink-gray-8' : 'text-ink-gray-5'">
+              <input v-model="f.saveContacts" type="checkbox" class="mt-0.5" :disabled="!memberEmail" data-testid="one-save-contacts" />
+              <span>Save {{ inviteName }}'s email to the host's Google Contacts<span class="mt-0.5 block text-xs text-ink-gray-6">So Google Meet shows who they are when they join.</span></span>
+            </label>
+          </div>
           </template>
         </template>
         <template v-if="isOne && f.vc === 'one_now' && !event">
@@ -487,7 +508,7 @@ function cancel() { open.value = false; emit('cancel') }
           <label class="self-start pt-1.5 text-ink-gray-6">Notifications</label>
           <EventNotifications v-model="f.notifications" />
         </template>
-        <MeetingRows v-if="event && meetingEvent" :event="event" :auto-upload="autoUpload" />
+        <MeetingRows v-if="event && meetingEvent" :event="event" :auto-upload="autoUpload" @recording="(o) => (rec = o)" />
         <label class="self-start pt-1.5 text-ink-gray-6">Description</label>
         <FormControl v-model="f.description" type="textarea" :placeholder="over ? 'What was discussed, what was agreed, the next step.' : 'Add Description.'" :rows="3" data-testid="event-description" />
       </div>
@@ -497,6 +518,14 @@ function cancel() { open.value = false; emit('cancel') }
       </div>
       <p v-if="busyClash && !over" class="flex items-center gap-1.5 rounded-4 bg-surface-amber-2 px-3 py-1.5 text-sm text-ink-amber-8" data-testid="busy-warning"><span class="lucide-triangle-alert size-4" />{{ OVERLAP_WARNING }}</p>
       <p v-if="error" class="text-sm text-ink-red-7">{{ error }}</p>
+      <!-- cancelling: the reason opens at the bottom, next to the buttons (product owner, 31 Dec 2026); the buttons below become
+           Keep the meeting / Cancel meeting -->
+      <div v-if="cancelling" class="space-y-2 rounded-6 border border-outline-red-2 bg-surface-red-1 p-3" data-testid="meeting-cancel">
+        <label class="block text-sm text-ink-gray-8">Why is this meeting cancelled? <span class="text-ink-red-5">*</span></label>
+        <FormControl v-model="cancelReason" type="textarea" :rows="2" placeholder="Reason" data-testid="meeting-cancel-reason" />
+      </div>
+    </div>
+    <RecordingPanel v-if="rec && event" :key="event.id" :event="event" :autoplay="rec.autoplay" class="border-t pt-4 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0" @close="rec = null" />
     </div>
     <template #actions>
       <div v-if="stage === 'result'" class="flex flex-wrap justify-end gap-2">
@@ -505,6 +534,10 @@ function cancel() { open.value = false; emit('cancel') }
         <Button v-if="readyPerson" variant="solid" :label="readySendLabel" data-testid="ready-send" @click="sendToClient" />
       </div>
       <div v-else-if="stage === 'compose' || stage === 'clash'" />
+      <div v-else-if="cancelling" class="flex flex-wrap justify-end gap-2">
+        <Button label="Keep the meeting" data-testid="meeting-cancel-keep" @click="cancelling = false" />
+        <Button variant="solid" theme="red" label="Cancel meeting" :disabled="!cancelReason.trim()" :loading="saving" data-testid="meeting-cancel-confirm" @click="confirmCancel" />
+      </div>
       <div v-else class="flex flex-wrap justify-end gap-2">
         <Button v-if="!viewOnly && event && canCancelMeeting(event) && !cancelling && !over" class="mr-auto" theme="red" variant="ghost" label="Cancel meeting" data-testid="meeting-cancel-open" @click="cancelling = true" />
         <!-- Bulk Meet: reasons typed after the meet are saved here, in place of Close (21 Dec 2026) -->

@@ -8,7 +8,8 @@ import { useDb } from '@/stores/db'
 import { myNotifications } from '@/services/notify'
 import { timeAgo } from '@/utils/format'
 import MediaPlayer from '@mh/core-ui/meet/MediaPlayer.vue'
-import { recordingsOf, canPlayRecording, recordingPlayback } from '@/services/meetings'
+import UploadRecording from '@/components/meetings/UploadRecording.vue'
+import { recordingsOf, canPlayRecording, recordingPlayback, canUploadRecording } from '@/services/meetings'
 
 const emit = defineEmits(['close'])
 const db = useDb(); const router = useRouter()
@@ -33,6 +34,9 @@ async function act(n, a) {
   if (a.op === 'playRecording') { playing.value = playing.value === n.id ? null : n.id; return }
   if (a.op === 'addAdmin') { const M = await import('@/services/meetings'); const r = await M.addAdminToMeeting(n.eventId); if (r.ok) { n.actions = (n.actions || []).filter((x) => x.op !== 'addAdmin'); n.text += ' (Admin added)' } else { const { toast } = await import('frappe-ui'); toast.error(r.message) } return } // V3 §6.1
 }
+// 'Recording missing': Upload opens the file picker right here and shows the progress in the notification, no event window
+// (product owner, 31 Dec 2026). Someone who can't upload it still gets the link to the event.
+const uploadEvent = (n, a) => { if (n.code !== 'MEET-NO-RECORDING' || a.label !== 'Upload') return null; const e = db.events.find((x) => x.id === n.eventId); return e && canUploadRecording(e) && !recordingsOf({ eventId: e.id }).some((r) => !r.hidden) ? e : null }
 function markAll() { myNotifications().forEach((n) => (n.read = true)) }
 </script>
 <template>
@@ -54,8 +58,11 @@ function markAll() { myNotifications().forEach((n) => (n.read = true)) }
         <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-surface-gray-3"><span class="lucide-bell size-3.5 text-ink-gray-6" /></span>
         <span class="min-w-0 flex-1">
           <span class="block text-p-sm text-ink-gray-8" :class="!n.read && 'font-medium'">{{ n.text }}</span>
-          <span class="mt-1 flex items-center gap-2 text-xs text-ink-gray-5">{{ timeAgo(n.at) }}
-            <button v-for="a in (n.actions || []).filter((x) => x.op !== 'playRecording' || recOf(n))" :key="a.label" type="button" class="rounded-4 bg-surface-gray-3 px-2 py-0.5 font-medium text-ink-gray-8 hover:bg-surface-gray-4" data-testid="notification-op" @click.stop="act(n, a)">{{ a.label }}</button>
+          <span class="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink-gray-5">{{ timeAgo(n.at) }}
+            <template v-for="a in (n.actions || []).filter((x) => x.op !== 'playRecording' || recOf(n))" :key="a.label">
+            <span v-if="uploadEvent(n, a)" class="w-full" data-testid="notification-upload" @click.stop="n.read = true" @keydown.stop><UploadRecording :event="uploadEvent(n, a)" compact :hint="false" button-testid="notification-upload-open" /></span>
+            <button v-else type="button" class="rounded-4 bg-surface-gray-3 px-2 py-0.5 font-medium text-ink-gray-8 hover:bg-surface-gray-4" data-testid="notification-op" @click.stop="act(n, a)">{{ a.label }}</button>
+            </template>
             <a v-if="n.action?.url" :href="n.action.url" target="_blank" rel="noopener" class="rounded-4 bg-surface-gray-3 px-2 py-0.5 font-medium text-ink-gray-9 hover:bg-surface-gray-4" data-testid="notification-action" @click.stop="n.read = true">{{ n.action.label }}</a>
           </span>
           <span v-if="playing === n.id" class="mt-2 block" data-testid="notification-player" @click.stop>

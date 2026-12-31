@@ -1,34 +1,34 @@
 <script setup>
 // One bulk meet: Events → Bulk Meet → the meet (product owner, 28 Dec 2026: bulk meets live in Events, Defaults included).
-//   Header: topic, status pill, one line of facts; for Admin the joining details in one compact card (copy on hover, "Copy
-//   joining details", the host link behind "Show host link"), Edit (primary) and More (Duplicate · Send circular · Cancel meet).
-//   Tabs: Overview · People (Registrations before the meet, Live while it runs, Attendance after) · Messages (Admin) ·
-//   Recording & files (once it has ended). Every number on Overview and Messages opens the People tab, filtered.
+//   Header: topic, status pill, one line of facts, the session switcher of a recurring meet; for Admin the joining details on
+//   one line before and during the meet ("Copy all", the host link behind "Show"). Edit (primary) and More (Duplicate · Send
+//   circular · Cancel meet).
+//   Tabs (30 Dec 2026: the same four everywhere, the same header on every tab): Overview · People (registrations before
+//   the meet, the live board while it runs, attendance after) · Messages (Admin) · Recording (after the meet).
+//   One set of people everywhere: Overview, the session counts and People all count the people the People tab lists.
 // Everyone who can see the meet (its "Who can invite", Admin always) opens it, and sees their own people and their team's.
 import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Button, Dropdown, FormControl, toast } from 'frappe-ui'
+import { Button, Dropdown, toast } from 'frappe-ui'
 import { useDb } from '@/stores/db'
 import PageHeader from '@/components/PageHeader.vue'
 import CancelMeetDialog from '@/components/meetings/CancelMeetDialog.vue'
 import ScheduleEditor from '@/components/meetings/ScheduleEditor.vue'
 import PersonSelect from '@mh/core-ui/components/PersonSelect.vue'
-import { meetById, refreshMeets, meetFacts, teamRows, ownerRows, meetPickerPeople, canManageBulkMeets, meetLinks, meetStatusOf, pullMeet, recordingsOf, fileMeetRecording, recordingDocName, REC_FOLDER, scheduleStatus, updateMeetSchedule, loadDirectory, bulkPeopleLink, bulkMeetEventsOf, meetVisibleTo, canInviteFor, bulkMeetPill, inviterNames, recordingState, nearRegistrationLimit, attendanceState, meetRecordingNeed, canUploadMeetRecording, sessionsOf, seriesRegistered } from '@/services/meetings'
+import { meetById, refreshMeets, meetFacts, teamRows, ownerRows, meetPickerPeople, canManageBulkMeets, meetLinks, meetStatusOf, pullMeet, scheduleStatus, updateMeetSchedule, loadDirectory, bulkPeopleLink, bulkMeetEventsOf, meetVisibleTo, canInviteFor, bulkMeetPill, inviterNames, recordingState, nearRegistrationLimit, attendanceState, meetRecordingNeed, canUploadMeetRecording, sessionsOf, bulkViewRows, bulkViewPeopleBefore } from '@/services/meetings'
+import { teamOf } from '@mh/core-ui/dash/admin.js'
 import UploadRecording from '@/components/meetings/UploadRecording.vue'
 import MeetingFiles from '@/components/meetings/MeetingFiles.vue'
 import BulkMeetPeople from '@/components/meetings/BulkMeetPeople.vue'
 import { RECORDING_MISSING, RECORDING_NO_SHOW, RECORDING_BLOCK_TEXT } from '@mh/core-ui/meet/recording.js'
 import MeetStatusPill from '@mh/core-ui/meet/MeetStatusPill.vue'
-import SeriesPill from '@mh/core-ui/meet/SeriesPill.vue' // recurring 1-Many meets: product owner 28 Dec 2026
-import SessionStrip from '@mh/core-ui/meet/SessionStrip.vue'
 import SeriesScopeDialog from '@mh/core-ui/meet/SeriesScopeDialog.vue'
 import { seriesSummary, isUpcomingSession } from '@mh/core-ui/meet/recurrence.js'
 import { meetRange } from '@mh/core-ui/meet/time.js'
-import { isAdmin } from '@/services/access'
-import { isPortalTrainingMeet, audienceLabel, fullDate, clock12, formatMeetingId, WHO_MODES, ITEM_KINDS, dayMonth } from '@mh/core-ui/meet/bulk.js'
+import { isAdmin, isSupervisor } from '@/services/access'
+import { isPortalTrainingMeet, audienceLabel, fullDate, clock12, formatMeetingId, WHO_MODES, ITEM_KINDS, dayMonth, wdDayMonth } from '@mh/core-ui/meet/bulk.js'
 import { funnelOf, qualityOf } from '@mh/core-ui/meet/funnel.js'
 import { meetWhen } from '@mh/core-ui/meet/rules.js'
-import { library as hubLibrary, loadLibrary } from '@mh/core-ui/content/hub.js'
 
 const props = defineProps({ meetId: String })
 const db = useDb(); const route = useRoute(); const router = useRouter()
@@ -56,16 +56,19 @@ let poll = null
 watch(() => ended.value && (attState.value === 'preparing' || recState.value === 'processing'), (on) => { clearInterval(poll); poll = on ? setInterval(() => pullMeet(props.meetId), 15000) : null }, { immediate: true })
 onBeforeUnmount(() => clearInterval(poll))
 
-// ---------------------------------------------------------------- tabs: the People tab is named after the meet's state
-const peopleLabel = computed(() => (ended.value ? 'Attendance' : meet.value?.status === 'live' ? 'Live' : 'Registrations'))
+// ---------------------------------------------------------------- tabs: always the same names and order (30 Dec 2026)
 const TABS = computed(() => [
   { value: 'overview', label: 'Overview' },
-  ...(meet.value && meet.value.status !== 'cancelled' ? [{ value: 'people', label: peopleLabel.value }] : []),
+  ...(meet.value && meet.value.status !== 'cancelled' ? [{ value: 'people', label: 'People' }] : []),
   ...(admin.value ? [{ value: 'messages', label: 'Messages' }] : []),
-  ...(ended.value ? [{ value: 'recording', label: 'Recording & files' }] : []),
+  { value: 'recording', label: 'Recording', disabled: !ended.value, hint: 'Available after the meet' },
 ])
-const tab = computed({ get: () => (TABS.value.some((t) => t.value === route.query.tab) ? route.query.tab : 'overview'), set: (v) => router.replace({ query: { tab: v } }) })
-const onPeople = computed(() => tab.value === 'people') // the list gets the room: a short header, its own scroll
+const tab = computed({ get: () => (TABS.value.some((t) => t.value === route.query.tab && !t.disabled) ? route.query.tab : 'overview'), set: (v) => router.replace({ query: { ...route.query, tab: v, filter: undefined, ids: undefined, from: undefined } }) })
+const onPeople = computed(() => tab.value === 'people') // the list gets the room: its own scroll
+// whose people (TL and above): one picker for Overview and People, kept in the address (?owner=)
+const sup = computed(() => isSupervisor())
+// joining details: only while they are useful (before the meet and while it runs)
+const showJoining = computed(() => admin.value && ['scheduled', 'live'].includes(meet.value?.status))
 
 // ---------------------------------------------------------------- header facts and joining details
 const when = computed(() => (meet.value ? meetRange(meet.value.start, meet.value.duration) : ''))
@@ -87,7 +90,13 @@ const joiningText = computed(() => {
 const cancelOpen = ref(false)
 // product owner 28 Dec 2026: recurring meets - the other dates, and "this session or all upcoming" before Edit
 const sessions = computed(() => (meet.value?.seriesId ? sessionsOf(meet.value) : []))
-const attendedIn = computed(() => Object.fromEntries(sessions.value.filter((m) => m.status === 'ended').map((m) => [m.meetId, meetFacts(m.meetId).filter((f) => f.attended === true).length])))
+const inViewOf = (id) => new Set(bulkViewRows(id).map((r) => r.clientId)) // the people the People tab lists
+const attendedIn = computed(() => Object.fromEntries(sessions.value.filter((m) => m.status === 'ended').map((m) => { const v = inViewOf(m.meetId); return [m.meetId, meetFacts(m.meetId).filter((f) => f.attended === true && v.has(f.client?.id)).length] })))
+// session switcher: ‹ Session n of N › and a list of every date (replaces the long strip of chips)
+const sessionIdx = computed(() => sessions.value.findIndex((m) => m.meetId === meet.value?.meetId))
+const sessionNote = (m) => (m.status === 'ended' ? `${attendedIn.value[m.meetId] || 0} attended` : m.status === 'live' ? 'Live now' : m.status === 'cancelled' ? 'Cancelled' : 'Upcoming')
+const goSession = (id) => { if (id) router.push({ path: `/events/bulk/${id}`, query: { tab: route.query.tab, owner: route.query.owner } }) }
+const sessionMenu = computed(() => sessions.value.map((m, i) => ({ label: `${i + 1}. ${wdDayMonth(m.start)} · ${sessionNote(m)}`, icon: m.meetId === meet.value?.meetId ? 'lucide-check' : 'lucide-calendar', onClick: () => goSession(m.meetId) })))
 const scopeOpen = ref(false)
 const goEdit = (scope) => router.push({ path: `/events/bulk/${props.meetId}/edit`, query: scope ? { scope } : {} })
 const edit = () => (meet.value.seriesId && isUpcomingSession(meet.value) ? (scopeOpen.value = true) : goEdit())
@@ -112,28 +121,35 @@ const moreMenu = computed(() => [
 ])
 
 // ---------------------------------------------------------------- Overview (V3 §9.2): every number opens the People tab
-const who = ref('')
+const who = computed({ get: () => String(route.query.owner || ''), set: (v) => router.replace({ query: { ...route.query, owner: v || undefined, ids: undefined, from: undefined } }) })
 const pickerPeople = computed(() => (meet.value ? meetPickerPeople(props.meetId) : []))
 // searchable by name or employee ID, grouped by team (Admin can see 100+ people)
 const pickerUsers = computed(() => pickerPeople.value.map((p) => db.userById(p.id) || { id: p.id, name: p.name }))
 const owners = computed(() => (who.value ? new Set([who.value]) : null))
-const facts = computed(() => (meet.value ? meetFacts(props.meetId, owners.value) : []))
+const inView = computed(() => (meet.value ? inViewOf(props.meetId) : new Set()))
+const facts = computed(() => (meet.value ? meetFacts(props.meetId, owners.value).filter((f) => inView.value.has(f.client?.id)) : []))
 const funnel = computed(() => funnelOf(facts.value))
 const quality = computed(() => qualityOf(facts.value))
 const open = (ids, label) => { if (ids?.length) router.push(bulkPeopleLink(props.meetId, ids, label)) }
 const pick = (f) => { const l = facts.value.filter(f); return { n: l.length, ids: l.map((x) => x.id) } }
-const interested = computed(() => { const groups = bulkMeetEventsOf(props.meetId).filter((e) => { const c = db.clientById(e.clientId); return c && canInviteFor(c) && (!who.value || c.assignedTo === who.value) }); return { n: groups.length, ids: groups.map((e) => e.id) } })
-const failed = computed(() => pick((f) => f.sent?.state === 'failed' || f.invite.state === 'failed'))
+// before the meet the numbers come from the People tab's own rows, so both always agree (30 Dec 2026): Interested leaves out
+// "Not interested in this meet"; Registered is registered with Zoom (a refused registration is "Failed", not registered)
+const peopleBefore = computed(() => (meet.value && !ended.value ? bulkViewPeopleBefore(props.meetId, bulkViewRows(props.meetId).filter((r) => !who.value || r.owner === who.value)) : []))
+const REG = (x) => ['not_sent', 'sent', 'send_failed'].includes(x.state)
+const FAILED = (x) => x.state === 'reg_failed' || x.state === 'send_failed'
+const IN = (x) => x.state !== 'not_interested'
+const pickP = (list, f) => { const l = list.filter(f); return { n: l.length, ids: l.map((x) => x.inviteId || x.eventId) } }
+const interested = computed(() => pickP(peopleBefore.value, IN))
 const daysLeft = computed(() => (meet.value && !ended.value && meet.value.status !== 'cancelled' ? Math.max(0, Math.ceil((meet.value.start - Date.now()) / 86400000)) : null))
 const nextItem = computed(() => {
   const i = (meet.value?.schedule || []).filter((x) => x.on && Number.isFinite(x.at) && x.at > Date.now()).sort((a, b) => a.at - b.at)[0]
   return i ? `${dayMonth(i.at)}, ${clock12(i.at)} – ${ITEM_KINDS[i.kind]?.label || i.kind}` : null
 })
 const readiness = computed(() => [
-  { key: 'interested', label: 'Interested', v: interested.value, sub: 'client groups' },
-  { key: 'registered', label: 'Registered', v: funnel.value.invited, sub: `${funnel.value.invited.split.personal.n} personal · ${funnel.value.invited.split.common.n} common` },
-  { key: 'linkSent', label: 'Link sent', v: funnel.value.linkSent },
-  { key: 'failed', label: 'Link failed', v: failed.value, red: true },
+  { key: 'interested', label: 'Interested', v: interested.value, sub: '' },
+  { key: 'registered', label: 'Registered', v: pickP(peopleBefore.value, REG), sub: pctOf(pickP(peopleBefore.value, REG).n, interested.value.n) },
+  { key: 'linkSent', label: 'Link sent', v: pickP(peopleBefore.value, (x) => x.state === 'sent') },
+  { key: 'failed', label: 'Failed', v: pickP(peopleBefore.value, FAILED), red: true },
 ])
 const pctOf = (n, d) => (d ? `${Math.round((n / d) * 100)}% of ${d}` : '')
 const steps = computed(() => {
@@ -155,15 +171,20 @@ const time = computed(() => {
   return { total: att.length, seg, src, avg: quality.value.avgMinutes }
 })
 const byTeam = ref(role.value === 'Admin' || role.value === 'VP' || role.value === 'President')
-const teams = computed(() => (byTeam.value ? teamRows(facts.value) : ownerRows(facts.value)).map((r) => {
+const beforeRows = computed(() => {
+  const by = new Map()
+  for (const x of peopleBefore.value) { const k = byTeam.value ? teamOf((id) => db.userById(id), x.owner) || 'No team' : x.owner || ''; if (!by.has(k)) by.set(k, []); by.get(k).push(x) }
+  return [...by.entries()].map(([id, l]) => ({ id, name: byTeam.value ? id : db.userById(id)?.name || 'Not assigned', interested: pickP(l, IN), registered: pickP(l, REG), linkSent: pickP(l, (x) => x.state === 'sent'), failed: pickP(l, FAILED) })).sort((a, b) => a.name.localeCompare(b.name))
+})
+const teams = computed(() => (!ended.value ? beforeRows.value : (byTeam.value ? teamRows(facts.value) : ownerRows(facts.value)).map((r) => {
   const all = facts.value.filter((f) => (byTeam.value ? f.team === r.id : f.owner === r.id))
   const groups = bulkMeetEventsOf(props.meetId).filter((e) => { const c = db.clientById(e.clientId); return c && all.some((f) => f.client?.id === c.id) })
   const fl = all.filter((f) => f.sent?.state === 'failed' || f.invite.state === 'failed')
   return { ...r, groups: { n: groups.length, ids: groups.map((e) => e.id) }, failed: { n: fl.length, ids: fl.map((f) => f.id) } }
-}))
+})))
 const teamCols = computed(() => (ended.value
   ? [['registered', 'Registered', (r) => r.funnel.invited], ['linkSent', 'Link sent', (r) => r.funnel.linkSent], ['attended', 'Attended', (r) => r.funnel.attended], ['followed', 'Followed up', (r) => r.funnel.followedUp]]
-  : [['interested', 'Interested', (r) => r.groups], ['registered', 'Registered', (r) => r.funnel.invited], ['linkSent', 'Link sent', (r) => r.funnel.linkSent], ['failed', 'Link failed', (r) => r.failed]]))
+  : [['interested', 'Interested', (r) => r.interested], ['registered', 'Registered', (r) => r.registered], ['linkSent', 'Link sent', (r) => r.linkSent], ['failed', 'Failed', (r) => r.failed]]))
 
 // ---------------------------------------------------------------- Messages (V3 §9.2): the timeline with live status; future items editable
 const sched = ref([])
@@ -179,7 +200,7 @@ const sends = computed(() => {
   const inMeet = (m) => (m.meetInviteIds || [m.meetInviteId]).find((id) => ids.has(id)) // a series invitation covers every date
   const rows = []
   for (const [ch, list] of [['WhatsApp', db.wa], ['Email', db.emails]]) {
-    const mine = list.filter((m) => inMeet(m) && !m.auto && String(m.template || '').startsWith('bulk_meet_invite'))
+    const mine = list.filter((m) => inMeet(m) && String(m.template || '').startsWith('bulk_meet_invite')) // sent by an RM or by the website (30 Dec 2026: both count)
     const st = (re) => mine.filter((m) => re.test(m.status || ''))
     const fl = st(/Failed|Invalid|Not on WhatsApp|Bounced/)
     rows.push({ ch, sent: mine.length, delivered: st(/Delivered|Read|Opened/).length, read: st(/Read|Opened/).length, failed: fl.length, failedIds: [...new Set(fl.map(inMeet))] })
@@ -196,29 +217,8 @@ const inDays = (t) => { const d = Math.round((new Date(t).setHours(0, 0, 0, 0) -
 const templatesUsed = computed(() => [meet.value?.messages?.waTemplatePersonal, meet.value?.messages?.waTemplateCommon].filter(Boolean).join(' · '))
 
 // ---------------------------------------------------------------- Recording (V3 §9.2)
-// the team plays it from the Document Repository: Admin adds it there, named after the meet and its date (9 Dec 2026)
-const meetRecs = computed(() => (meet.value ? recordingsOf({ meetId: meet.value.meetId }).filter((r) => !r.hidden) : []))
-const docName = ref('')
-watch(meet, (m) => { if (m && !docName.value) docName.value = recordingDocName(m) }, { immediate: true })
-const filing = ref(false)
-async function fileRecording() {
-  const rec = [...meetRecs.value].sort((a, b) => (b.duration || 0) - (a.duration || 0))[0]; if (!rec) return
-  filing.value = true
-  const r = await fileMeetRecording(props.meetId, rec.id, { name: docName.value })
-  filing.value = false
-  if (!r.ok) { toast.error(r.message); return }
-  toast.success('Added to the Document Repository. The team is told.')
-}
-// the copy in the Document Repository as it is now (14 Dec 2026): Admin may rename, replace or delete it there. Deleted: it
-// can be added again here.
-onMounted(() => { loadLibrary().catch(() => {}) })
-const repoDoc = computed(() => {
-  const ref0 = meet.value?.recordingDoc; if (!ref0?.docId) return null
-  if (!hubLibrary.value.loaded) return { id: ref0.docId, name: ref0.name }
-  return hubLibrary.value.docs.find((d) => d.id === ref0.docId && !d.deletedAt) || null
-})
-const repoGone = computed(() => !!meet.value?.recordingDoc?.docId && hubLibrary.value.loaded && !repoDoc.value)
-const openDoc = () => router.push({ path: '/documents', query: { doc: repoDoc.value.id } })
+// 30 Dec 2026: played here, on the Recording tab, by everyone who can open the meet (canPlayRecording); no copy in the
+// Document Repository. Admin keeps Hide, Download and Upload.
 </script>
 <template>
   <div class="flex h-full flex-col">
@@ -230,50 +230,56 @@ const openDoc = () => router.push({ path: '/documents', query: { doc: repoDoc.va
     </PageHeader>
     <div v-if="!meet" class="p-8 text-center text-base text-ink-gray-6">{{ loading ? 'Loading…' : 'This bulk meet does not exist.' }}</div>
     <div v-else class="dms-scroll min-h-0 flex-1 overflow-y-auto" :class="onPeople && 'flex flex-col sm:overflow-hidden'">
-      <!-- header: topic, status, one line of facts; the joining details -->
-      <section class="shrink-0 space-y-3 border-b border-outline-gray-1 px-5" :class="onPeople ? 'py-2.5' : 'py-4'" data-testid="meet-header">
+      <!-- header: the same on every tab (30 Dec 2026). Title + pills · one line of facts · series switcher · joining details -->
+      <section class="shrink-0 space-y-2.5 border-b border-outline-gray-1 px-5 py-4" data-testid="meet-header">
         <div>
           <div class="flex flex-wrap items-center gap-2">
             <h1 class="text-xl font-semibold text-ink-gray-9">{{ meet.topic }}</h1>
-            <SeriesPill :meets="db.meetCache" :meet="meet" />
             <span v-if="isPortalTrainingMeet(meet)" class="shrink-0 whitespace-nowrap rounded-full bg-surface-blue-1 px-2 py-0.5 text-xs font-normal text-ink-blue-8" data-testid="meet-type-pill">Portal Training</span>
             <MeetStatusPill :text="status === 'Cancelled' ? 'Cancelled' : pill.text" :tone="status === 'Cancelled' ? 'cancelled' : pill.tone" :title="status" data-testid="meet-status" />
             <MeetStatusPill v-if="recNeed === 'missing'" :text="RECORDING_MISSING" tone="failed" data-testid="recording-missing-pill" />
           </div>
-          <p class="mt-0.5 text-base text-ink-gray-7" data-testid="meet-audience">{{ meet.type }} · {{ when }} · {{ audienceLabel(meet.audience) }} · {{ whoText }}</p>
-          <template v-if="meet.seriesId">
-            <p class="mt-0.5 text-sm text-ink-gray-7" data-testid="meet-series">{{ seriesSummary(db.meetCache, meet) }} · {{ meet.registration === 'all' ? 'One registration covers all sessions' : 'Registration for one session' }} · {{ seriesRegistered(meet) }} registered in the series</p>
-            <SessionStrip v-if="!onPeople" class="mt-2" :sessions="sessions" :current="meet.meetId" :attended="attendedIn" @open="(id) => router.push({ path: `/events/bulk/${id}`, query: route.query })" />
-          </template>
+          <p class="mt-1 text-base text-ink-gray-7" data-testid="meet-audience">{{ when }} · {{ meet.type }} · {{ audienceLabel(meet.audience) }} · {{ whoText }}</p>
           <p v-if="meet.status === 'cancelled'" class="mt-1 text-sm text-ink-red-7">Cancelled<span v-if="meet.cancelReason">: {{ meet.cancelReason }}</span></p>
-          <!-- V4 §3.5: Zoom Large Meeting 500: 495 registrations (hosts included in the 500) -->
-          <p v-if="nearLimit" class="mt-1.5 flex items-center gap-2 rounded-6 bg-surface-amber-1 px-3 py-1.5 text-sm text-ink-amber-8" role="status" data-testid="meet-near-limit">
-            <span class="lucide-triangle-alert size-4 shrink-0" aria-hidden="true" />Close to Zoom's limit of 495 registrations. {{ Number(meet.registrationCount).toLocaleString('en-IN') }} registered so far.
-          </p>
-          <p v-if="attState === 'preparing' && !onPeople" class="mt-1.5 flex items-center gap-2 text-sm text-ink-gray-7" role="status" data-testid="meet-preparing">
-            <span class="lucide-loader-circle size-4 animate-spin text-ink-gray-5" aria-hidden="true" />Preparing attendance… (usually 2 minutes)
-          </p>
         </div>
-        <!-- the same header on every tab, People included (product owner, 28 Dec 2026) -->
-        <div v-if="admin" class="max-w-2xl rounded-8 border border-outline-gray-2 px-3 py-2.5 text-sm" data-testid="meet-joining">
-          <div class="mb-1.5 flex items-center justify-between gap-2"><span class="font-medium text-ink-gray-8">Joining details</span><Button size="sm" label="Copy joining details" icon-left="lucide-copy" data-testid="meet-copy-joining" @click="copy(joiningText, 'Joining details copied')" /></div>
-          <div v-for="r in [['Common link', meet.commonJoinLink, 'meet-common'], ['Meeting ID', formatMeetingId(meet.meetingNumber), 'meet-id'], ['Passcode', meet.passcode, 'meet-passcode']]" :key="r[0]" class="group flex min-h-7 items-center gap-3">
-            <span class="w-28 shrink-0 text-ink-gray-6">{{ r[0] }}</span>
-            <span class="min-w-0 truncate tabular-nums text-ink-gray-8" :data-testid="r[2]">{{ r[1] }}</span>
-            <button type="button" class="shrink-0 text-ink-gray-6 opacity-100 hover:text-ink-gray-9 sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100" :aria-label="`Copy ${r[0]}`" @click="copy(r[1])"><span class="lucide-copy size-3.5" /></button>
+        <!-- recurring meet: ‹ Session n of N › · every date in a menu · how the series works -->
+        <div v-if="meet.seriesId && sessions.length" class="flex flex-wrap items-center gap-x-3 gap-y-1.5" data-testid="meet-series">
+          <div class="flex items-center rounded-6 border border-outline-gray-2" data-testid="session-switcher">
+            <button type="button" class="flex h-7 w-7 items-center justify-center text-ink-gray-6 enabled:hover:bg-surface-gray-2 disabled:opacity-40" :disabled="sessionIdx <= 0" aria-label="Previous session" data-testid="session-prev" @click="goSession(sessions[sessionIdx - 1]?.meetId)"><span class="lucide-chevron-left size-4" /></button>
+            <Dropdown :options="sessionMenu" align="start">
+              <button type="button" class="flex h-7 items-center gap-1.5 border-x border-outline-gray-2 px-2.5 text-sm text-ink-gray-8 hover:bg-surface-gray-2" data-testid="session-menu">Session {{ sessionIdx + 1 }} of {{ sessions.length }}<span class="lucide-chevron-down size-3.5 text-ink-gray-5" /></button>
+            </Dropdown>
+            <button type="button" class="flex h-7 w-7 items-center justify-center text-ink-gray-6 enabled:hover:bg-surface-gray-2 disabled:opacity-40" :disabled="sessionIdx >= sessions.length - 1" aria-label="Next session" data-testid="session-next" @click="goSession(sessions[sessionIdx + 1]?.meetId)"><span class="lucide-chevron-right size-4" /></button>
           </div>
-          <div class="group flex min-h-7 items-center gap-3">
-            <span class="w-28 shrink-0 text-ink-gray-6">Host link</span>
-            <template v-if="hostLink"><span class="min-w-0 truncate text-ink-gray-8" data-testid="meet-host">{{ hostLink }}</span><button type="button" class="shrink-0 text-ink-gray-6 hover:text-ink-gray-9" aria-label="Copy host link" @click="copy(hostLink)"><span class="lucide-copy size-3.5" /></button></template>
-            <button v-else type="button" class="text-ink-gray-7 underline hover:text-ink-gray-9" data-testid="meet-host-show" @click="showHost">Show host link</button>
-          </div>
+          <span class="text-sm text-ink-gray-6">{{ seriesSummary(db.meetCache, meet) }} · {{ meet.registration === 'all' ? 'one registration covers all sessions' : 'registration is for one session' }}</span>
+        </div>
+        <!-- V4 §3.5: Zoom Large Meeting 500: 495 registrations (hosts included in the 500) -->
+        <p v-if="nearLimit" class="flex items-center gap-2 rounded-6 bg-surface-amber-1 px-3 py-1.5 text-sm text-ink-amber-8" role="status" data-testid="meet-near-limit">
+          <span class="lucide-triangle-alert size-4 shrink-0" aria-hidden="true" />Close to Zoom's limit of 495 registrations. {{ Number(meet.registrationCount).toLocaleString('en-IN') }} registered so far.
+        </p>
+        <p v-if="attState === 'preparing'" class="flex items-center gap-2 text-sm text-ink-gray-7" role="status" data-testid="meet-preparing">
+          <span class="lucide-loader-circle size-4 animate-spin text-ink-gray-5" aria-hidden="true" />Preparing attendance… (usually 2 minutes)
+        </p>
+        <!-- joining details (Admin), one compact line, only before the meet and while it runs -->
+        <div v-if="showJoining" class="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-6 bg-surface-gray-1 px-3 py-2 text-sm" data-testid="meet-joining">
+          <span v-for="r in [['Link', meet.commonJoinLink, 'meet-common'], ['Meeting ID', formatMeetingId(meet.meetingNumber), 'meet-id'], ['Passcode', meet.passcode, 'meet-passcode']]" :key="r[0]" class="flex min-w-0 items-center gap-1.5">
+            <span class="text-ink-gray-5">{{ r[0] }}</span>
+            <span class="min-w-0 max-w-[18rem] truncate tabular-nums text-ink-gray-8" :data-testid="r[2]" :title="r[1]">{{ r[1] }}</span>
+            <button type="button" class="shrink-0 text-ink-gray-5 hover:text-ink-gray-9" :aria-label="`Copy ${r[0]}`" @click="copy(r[1])"><span class="lucide-copy size-3.5" /></button>
+          </span>
+          <span class="flex min-w-0 items-center gap-1.5">
+            <span class="text-ink-gray-5">Host link</span>
+            <template v-if="hostLink"><span class="min-w-0 max-w-[14rem] truncate text-ink-gray-8" data-testid="meet-host" :title="hostLink">{{ hostLink }}</span><button type="button" class="shrink-0 text-ink-gray-5 hover:text-ink-gray-9" aria-label="Copy host link" @click="copy(hostLink)"><span class="lucide-copy size-3.5" /></button></template>
+            <button v-else type="button" class="text-ink-gray-7 underline hover:text-ink-gray-9" data-testid="meet-host-show" @click="showHost">Show</button>
+          </span>
+          <Button size="sm" class="ml-auto" label="Copy all" icon-left="lucide-copy" data-testid="meet-copy-joining" @click="copy(joiningText, 'Joining details copied')" />
         </div>
       </section>
 
-      <!-- tabs -->
-      <nav class="flex shrink-0 gap-5 overflow-x-auto border-b border-outline-gray-1 px-5" role="tablist">
-        <button v-for="t in TABS" :key="t.value" role="tab" :aria-selected="tab === t.value" class="-mb-px whitespace-nowrap border-b-2 py-2.5 text-base" :class="tab === t.value ? 'border-ink-gray-9 font-medium text-ink-gray-9' : 'border-transparent text-ink-gray-6 hover:text-ink-gray-8'" :data-testid="`meet-tab-${t.value}`" @click="tab = t.value">{{ t.label }}</button>
-        <div v-if="role !== 'IS' && tab === 'overview'" class="ml-auto flex items-center py-1.5"><PersonSelect v-model="who" :people="pickerUsers" :users="db.users" :all-label="role === 'Admin' ? 'Everyone' : 'My team (all)'" :me-id="db.sessionUserId" class="w-60" data-testid="meet-picker" /></div>
+      <!-- tabs: always Overview · People · Messages · Recording; the person picker sits here for Overview and People -->
+      <nav class="flex shrink-0 items-center gap-5 overflow-x-auto overflow-y-hidden border-b border-outline-gray-1 px-5" role="tablist">
+        <button v-for="t in TABS" :key="t.value" role="tab" :aria-selected="tab === t.value" :disabled="t.disabled" :title="t.disabled ? t.hint : undefined" class="-mb-px whitespace-nowrap border-b-2 py-2.5 text-base disabled:cursor-not-allowed disabled:text-ink-gray-4" :class="tab === t.value ? 'border-ink-gray-9 font-medium text-ink-gray-9' : 'border-transparent text-ink-gray-6 enabled:hover:text-ink-gray-8'" :data-testid="`meet-tab-${t.value}`" @click="tab = t.value">{{ t.label }}</button>
+        <div v-if="sup && (tab === 'overview' || onPeople)" class="ml-auto flex shrink-0 items-center py-1.5"><PersonSelect v-model="who" :people="pickerUsers" :users="db.users" :all-label="role === 'Admin' ? 'Everyone' : 'My team (all)'" :me-id="db.sessionUserId" class="w-60" data-testid="meet-picker" /></div>
       </nav>
 
       <!-- People: Registrations / Live / Attendance -->
@@ -368,14 +374,17 @@ const openDoc = () => router.push({ path: '/documents', query: { doc: repoDoc.va
             <div class="mb-1 text-sm font-medium text-ink-gray-8">Scheduled items · what fires next</div>
             <ol class="space-y-0.5 text-sm"><li v-for="x in nextUp" :key="x.id" class="grid grid-cols-[100px_150px_1fr] gap-2"><span class="text-ink-gray-6">{{ x.after ? 'after the meet' : inDays(x.at) }}</span><span class="tabular-nums text-ink-gray-7">{{ x.after ? '' : `${dayMonth(x.at)}, ${clock12(x.at)}` }}</span><span class="text-ink-gray-8">{{ x.label }}</span></li></ol>
           </div>
-          <p v-if="!meet.schedule?.length" class="text-sm text-ink-gray-6">This meet has no messages or reminders.</p>
-          <ScheduleEditor v-else :schedule="sched" :start="meet.start" :duration="meet.duration" :meet="meet" :readonly="!manage || meet.status !== 'scheduled'" :status-of="(i) => scheduleStatus(meet, i)" @open="(x) => open(x.ids, x.label)" />
-          <p class="mt-1 text-xs text-ink-gray-6">Items whose time has come are locked. Counts are people in this website and open the People tab.</p>
+          <p v-if="!meet.schedule?.length" class="text-sm text-ink-gray-6">No messages or reminders are set for this meet.</p>
+          <template v-else>
+            <ScheduleEditor :schedule="sched" :start="meet.start" :duration="meet.duration" :meet="meet" :readonly="!manage || meet.status !== 'scheduled'" :status-of="(i) => scheduleStatus(meet, i)" @open="(x) => open(x.ids, x.label)" />
+            <p class="mt-1 text-xs text-ink-gray-6">Items whose time has come are locked. Counts open the People tab.</p>
+          </template>
         </div>
         <div>
-          <h2 class="mb-1 text-base font-semibold text-ink-gray-8">Invitations sent by RM</h2>
-          <p class="mb-2 text-sm text-ink-gray-6">Templates: {{ templatesUsed }}</p>
-          <div class="dms-scroll overflow-x-auto rounded-8 border border-outline-gray-2">
+          <h2 class="mb-1 text-base font-semibold text-ink-gray-8">Invitation links sent</h2>
+          <p v-if="!sends.some((r) => r.sent)" class="text-sm text-ink-gray-6" data-testid="meet-sends-none">No invitation has been sent by WhatsApp or email yet.</p>
+          <p v-else-if="templatesUsed" class="mb-2 text-sm text-ink-gray-6">Templates: {{ templatesUsed }}</p>
+          <div v-if="sends.some((r) => r.sent)" class="dms-scroll overflow-x-auto rounded-8 border border-outline-gray-2">
             <table class="w-full min-w-[520px] text-sm" data-testid="meet-sends">
               <thead class="text-left text-ink-gray-6"><tr class="border-b border-outline-gray-1"><th class="px-3 py-2 font-normal">Channel</th><th class="px-3 py-2 text-right font-normal">Sent</th><th class="px-3 py-2 text-right font-normal">Delivered</th><th class="px-3 py-2 text-right font-normal">Read</th><th class="px-3 py-2 text-right font-normal">Failed</th></tr></thead>
               <tbody>
@@ -389,27 +398,12 @@ const openDoc = () => router.push({ path: '/documents', query: { doc: repoDoc.va
         </div>
       </section>
 
-      <!-- Recording & files: the files and their controls are Admin's; everyone else plays it from the Document Repository -->
+      <!-- Recording: the video, transcript and chat for everyone who can open the meet; Admin hides, downloads, uploads -->
       <section v-else-if="tab === 'recording'" class="space-y-3 px-5 py-4" data-testid="meet-recording">
         <p v-if="recNeed === 'missing' && admin" class="flex flex-wrap items-center gap-2 text-sm text-ink-gray-7" data-testid="recording-missing"><MeetStatusPill :text="RECORDING_MISSING" tone="failed" />{{ RECORDING_BLOCK_TEXT }}</p>
         <p v-if="recNeed === 'noshow'" class="text-sm text-ink-gray-6" data-testid="recording-noshow">{{ RECORDING_NO_SHOW }}</p>
         <UploadRecording v-if="canUpload" :meet-id="meet.meetId" compact />
-        <MeetingFiles v-if="admin" :meet-id="meet.meetId" :state="recState" :title="meet.topic" />
-        <div v-if="repoDoc" class="flex flex-wrap items-center gap-2 rounded-6 bg-surface-green-1 px-3 py-2 text-sm text-ink-gray-8" data-testid="meet-repo-done">
-          <span class="lucide-circle-check size-4 text-ink-green-7" aria-hidden="true" />
-          <span class="min-w-0">In the Document Repository as <b class="font-medium">{{ repoDoc.name }}</b> ({{ REC_FOLDER }}). Every employee can play it there.<template v-if="manage"> To rename it, upload an edited version or delete it, use ⋯ on the file there.</template></span>
-          <Button size="sm" label="Open" class="ml-auto" data-testid="meet-repo-open" @click="openDoc" />
-        </div>
-        <p v-else-if="!admin" class="text-base text-ink-gray-6" data-testid="meet-repo-none">The recording is not in the Document Repository yet. Admin adds it there; you are told when it is.</p>
-        <div v-else-if="meetRecs.length && manage" class="space-y-2 rounded-6 border border-outline-gray-2 p-3" data-testid="meet-repo">
-          <div class="text-base text-ink-gray-8">Share it with the team</div>
-          <p v-if="repoGone" class="text-sm text-ink-amber-8" data-testid="meet-repo-gone">The recording was deleted from the Document Repository. Add it again if the team should play it.</p>
-          <p class="text-sm text-ink-gray-6">Add the recording to the Document Repository, folder {{ REC_FOLDER }}, for every team. The RM with registered clients and their seniors are told.</p>
-          <div class="flex flex-col gap-2 sm:flex-row">
-            <FormControl v-model="docName" class="flex-1" aria-label="Name in the Document Repository" data-testid="meet-repo-name" />
-            <Button variant="solid" icon-left="lucide-folder-up" label="Add to Document Repository" :loading="filing" :disabled="!docName.trim()" data-testid="meet-repo-add" @click="fileRecording" />
-          </div>
-        </div>
+        <MeetingFiles :meet-id="meet.meetId" :state="recState" :title="meet.topic" />
       </section>
     </div>
     <CancelMeetDialog v-if="meet && manage" v-model:open="cancelOpen" :meet="meet" />

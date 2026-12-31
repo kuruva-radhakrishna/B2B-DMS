@@ -40,7 +40,7 @@ const hasDraft = computed(() => canManageBulkMeets() && !!meetDraft())
 const visible = () => {
   const ids = visibleUserIds(); const me = db.sessionUserId
   return db.events
-    .filter((e) => !e.cancelled && e.type !== 'Bulk Meet') // D06 §6.3; a group's bulk meet interest is not an event (10 Dec 2026): it is in Events → Bulk Meet
+    .filter((e) => (!e.cancelled || view.value === 'meetings') && e.type !== 'Bulk Meet') // Meetings also lists Cancelled (31 Dec 2026) // D06 §6.3; a group's bulk meet interest is not an event (10 Dec 2026): it is in Events → Bulk Meet
     .map((e) => ({ e, c: e.clientId ? db.clientById(e.clientId) : null }))
     .filter(({ e, c }) => isAdmin() || e.createdBy === me || e.attendees?.includes(me) || (c && ids.includes(c.assignedTo)) || ids.includes(e.createdBy))
 }
@@ -53,25 +53,36 @@ const source = () => visible()
     missing: recordingNeed(e) === 'missing', // every meeting must have a recording (28 Dec 2026)
   }))
 // Meetings: a Status filter instead of Event Type (the view already picks the meetings) and no quick chips (product owner, 14 Dec 2026)
-const MEETING_STATUSES = ['Today', 'Upcoming', 'Held', "Client didn't join", 'Done']
+const MEETING_STATUSES = ['Today', 'Upcoming', 'Done', "Client didn't join", 'Cancelled'] // 31 Dec 2026: Done until the client didn't join
 const L = useList(source, {
   searchKeys: ['clientId', 'clientName', 'title'],
   defaultSort: { key: 'start', dir: 'asc' },
   upcomingKeys: ['start'],
   quickMatch: {
-    when: (r, v) => {
-      const now = Date.now()
-      if (v === 'upcoming') return r.start >= now
-      if (v === 'past') return r.start < now
-      if (v === 'week') return r.start >= now && r.start <= now + 7 * DAY
-      return true
-    },
+    when: (r, v) => r.start >= v.from && r.start <= v.to, // a range: a preset, one date or From – To (as B2C, 30 Dec 2026)
   },
 })
-watch(view, () => { L.quickValues.value = {}; L.refresh?.() }) // a filter of one view does not carry into the other
-const WHEN = { key: 'when', label: 'Event Date', options: [{ label: 'Upcoming', value: 'upcoming' }, { label: 'Next 7 days', value: 'week' }, { label: 'Past', value: 'past' }] }
+// Event Date: the B2C date filter (B2C 30 Dec 2026): a few ranges, Upcoming by default, or any date / period
+const sod = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime() }
+const EVENT_DATES = {
+  upcoming: ['Upcoming', () => [Date.now(), Date.now() + 3650 * DAY]],
+  today: ['Today', () => [sod(Date.now()), sod(Date.now()) + DAY - 1]],
+  tomorrow: ['Tomorrow', () => [sod(Date.now()) + DAY, sod(Date.now()) + 2 * DAY - 1]],
+  thisWeek: ['This week', () => { const t = sod(Date.now()); const mon = t - ((new Date(t).getDay() + 6) % 7) * DAY; return [mon, mon + 7 * DAY - 1] }],
+  thisMonth: ['This month', () => { const d = new Date(); return [new Date(d.getFullYear(), d.getMonth(), 1).getTime(), new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime() - 1] }],
+  past: ['Past', () => [0, Date.now() - 1]],
+}
+const WHEN = { key: 'when', label: 'Event Date', date: true, presets: EVENT_DATES, future: true }
+const upcoming = () => { const [from, to] = EVENT_DATES.upcoming[1](); return { from, to, label: 'Upcoming', range: 'upcoming' } }
+// the list opens on the coming events; not when a link (Dashboard, notification) opened it on chosen events, which may be past
+const startFilters = () => (L.silentIds.value ? {} : { when: upcoming() })
+L.quickValues.value = startFilters()
+watch(view, () => { L.quickValues.value = startFilters(); L.refresh?.() }) // a filter of one view does not carry into the other
+watch(() => L.silentIds.value, (ids) => { if (ids) { const { when, ...rest } = L.quickValues.value; L.quickValues.value = rest } })
+// Meetings (product owner, 31 Dec 2026): Meet Type first, then the time, then Status
+const meetTypes = computed(() => [...new Set(db.events.filter((e) => e.type !== 'Bulk Meet' && meetingEventsFilter(e)).map((e) => e.type))].sort())
 const quick = computed(() => (view.value === 'meetings'
-  ? [{ key: 'status', label: 'Status', multiple: true, options: MEETING_STATUSES }, WHEN]
+  ? [{ key: 'type', label: 'Meet Type', multiple: true, options: meetTypes.value }, WHEN, { key: 'status', label: 'Status', multiple: true, options: MEETING_STATUSES }]
   : [{ key: 'type', label: 'Event Type', options: EVENT_TYPES.filter((t) => t.value !== 'Bulk Meet').map((t) => t.value) }, WHEN]))
 const columns = computed(() => (view.value === 'meetings'
   ? [{ key: 'client', label: 'Client' }, { key: 'typeLabel', label: 'Event Type' }, { key: 'title', label: 'Title' }, { key: 'start', label: 'Date & Time' }, { key: 'status', label: 'Status' },
@@ -81,7 +92,7 @@ const columns = computed(() => (view.value === 'meetings'
     ...(isSupervisor() ? [{ key: 'assignedTo', label: 'Assigned To' }] : [])])) // the recording is inside the event (and in the Meetings view), not here
 const filterFields = computed(() => [{ key: 'clientName', label: 'Client Name' }, { key: 'type', label: 'Event Type' }, ...(view.value === 'meetings' ? [{ key: 'status', label: 'Status' }] : []), { key: 'title', label: 'Title' }, { key: 'stage', label: 'Client Stage' }, { key: 'createdByName', label: 'Created By' }])
 const sortFields = [{ key: 'start', label: 'Date & Time' }, { key: 'createdAt', label: 'Created Date' }, { key: 'clientName', label: 'Client Name' }]
-const STATUS_TONE = { Held: 'bg-surface-green-1 text-ink-green-7', "Client didn't join": 'bg-surface-amber-1 text-ink-amber-8', Cancelled: 'bg-surface-red-1 text-ink-red-7' }
+const STATUS_TONE = { Done: 'bg-surface-green-1 text-ink-green-7', "Client didn't join": 'bg-surface-amber-1 text-ink-amber-8', Cancelled: 'bg-surface-red-1 text-ink-red-7' }
 const createOpen = ref(false)
 const edit = ref({ open: false, event: null, clientId: '', viewOnly: false })
 function openRow(r) {
@@ -105,7 +116,7 @@ watch(() => route.query.event, (id) => {
     <PageHeader :crumbs="view === 'bulk' ? [{ label: 'Events', to: '/events' }, { label: 'Bulk Meet', to: '/events/bulk' }, { label: 'List', chevron: true }] : [{ label: 'Events', to: '/events' }, { label: 'List', chevron: true }]">
       <template #right>
         <Button v-if="view !== 'bulk'" variant="solid" icon-left="lucide-plus" label="Create" @click="createOpen = true" />
-        <Button v-else-if="canManageBulkMeets()" variant="solid" icon-left="lucide-plus" :label="hasDraft ? 'Continue draft' : 'Create bulk meet'" data-testid="meet-create" @click="router.push('/events/bulk/new')" />
+        <Button v-else-if="canManageBulkMeets()" variant="solid" icon-left="lucide-plus" :label="hasDraft ? 'Continue draft' : 'Create 1-Many meet'" data-testid="meet-create" @click="router.push('/events/bulk/new')" />
       </template>
     </PageHeader>
     <div class="flex flex-wrap items-center gap-3 px-5 pt-3">

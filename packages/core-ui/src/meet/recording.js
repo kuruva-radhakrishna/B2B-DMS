@@ -3,6 +3,7 @@
 // State of a meeting: null (nothing required yet: cancelled, not over, not a meeting) · 'ok' (recording there) ·
 // 'noshow' (nobody joined: nothing to record) · 'waiting' (over, still within missingRecordingHours) · 'missing'.
 import { meetingKind, isOneToOne } from './rules.js'
+import { clientJoinedOf } from './attendance.js'
 
 const H = 3600000
 export const RECORDING_KINDS = ['one_now', 'one_later', 'legacy', 'in_person', 'internal']
@@ -14,6 +15,8 @@ export const needsRecording = (state) => state === 'waiting' || state === 'missi
 
 /** A video meeting nobody joined: a 1-1 whose client never came, an internal meeting with no one in it. */
 export function nobodyJoined(e) {
+  // the client didn't come (Google Meet, or the RM's No): nothing to record
+  if (['one_now', 'one_later', 'legacy', 'in_person'].includes(meetingKind(e)) && clientJoinedOf(e) === false) return true
   const att = e?.meeting?.attendance
   if (!att) return false
   if (isOneToOne(e.meeting.kind)) return att.client?.joined === false
