@@ -85,7 +85,7 @@ export function assignableUsers() {
 }
 const assertAssignee = (id) => { if (!assignableUsers().some((u) => u.id === id && u.active !== false)) throw new RuleError('You cannot assign a task to this person.') } // TASK-002
 export function createTask(t) {
-  for (const [k, l] of [['title', 'Title'], ['priority', 'Priority'], ['assignedTo', 'Assigned To']]) if (!t[k]) throw new RuleError(`${l} is mandatory.`)
+  for (const [k, l] of [['title', 'Title'], ['priority', 'Priority'], ['assignedTo', 'Assigned to']]) if (!t[k]) throw new RuleError(`${l} is mandatory.`)
   assertAssignee(t.assignedTo)
   const task = { id: db().nextId('TK'), status: 'To-Do', remark: '', description: '', createdBy: db().sessionUserId, createdAt: now(), updatedAt: now(), ...t }
   db().tasks.push(task)

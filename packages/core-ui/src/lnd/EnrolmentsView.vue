@@ -47,7 +47,7 @@ function goEnrol() { pickTrack.value.open = false; enrolOpen.value = true }
       <Button v-if="publishedTracks.length" variant="solid" icon-left="lucide-user-plus" label="Enrol people" data-testid="enrol-people" @click="startEnrol" />
     </div>
     <table class="w-full table-fixed text-base" data-testid="enrolments-table">
-      <thead class="text-left text-sm text-ink-gray-5"><tr class="border-b"><th class="w-52 py-2 pl-5 font-normal">Person</th><th class="font-normal">Track</th><th class="w-44 font-normal">Progress</th><th class="font-normal">Current step</th><th class="w-32 font-normal">Step status</th><th class="w-32 font-normal">Owner</th><th class="w-28 font-normal">Enrolled</th><th class="w-36 pr-5 font-normal">Status</th></tr></thead>
+      <thead class="text-left text-sm text-ink-gray-5"><tr class="border-b"><th class="w-52 py-2 pl-5 font-normal">Person</th><th class="font-normal">Track</th><th class="w-44 font-normal">Progress</th><th class="font-normal">Current step</th><th class="w-32 font-normal">Step status</th><th class="w-32 font-normal">Assigned to</th><th class="w-28 font-normal">Enrolled</th><th class="w-36 pr-5 font-normal">Status</th></tr></thead>
       <tbody>
         <tr v-for="e in rows" :key="e.id" class="cursor-pointer border-b hover:bg-surface-gray-1" data-testid="enrolment-row" @click="openId = e.id">
           <td class="truncate py-2 pl-5 pr-2 text-ink-gray-9">{{ L.personName(e) }}</td>

@@ -98,7 +98,7 @@ const L2 = 'ABCDEFGHJKLMNPQRSTUVWXYZ'
 function pan(entity) { for (;;) { const p = `${pick(L2)}${pick(L2)}${pick(L2)}${PAN4[entity] || 'P'}${pick(L2)}${int(1000, 9999)}${pick(L2)}`; if (!usedPan.has(p)) { usedPan.add(p); return p } } }
 function arn() { for (;;) { const a = `ARN-${int(10000, 299999)}`; if (!usedArn.has(a)) { usedArn.add(a); return a } } }
 let cidSeq = 70000; let famSeq = 20000; let pfSeq = 40000; let hndSeq = 0; let subSeq = 0; let memSeq = 60000
-const nextCid = () => 'BA' + String(++cid).padStart(6, '0')Seq
+const nextCid = () => 'BA' + (++cidSeq)
 
 // ---------------------------------------------------------------- state and team
 const S = setState({
@@ -160,7 +160,7 @@ function buildBA({ rm, code, regAt, tx, entity, firstLast = null, members = null
     return l
   })()
   memberList[0].cid = cid // the record id is the primary's CID
-  memberList.forEach((m, i) => { if (i > 0 && !m.clientId) m.clientId = `CRM-LEAD-2026-${++memSeq}` })
+  memberList.forEach((m, i) => { if (i > 0 && !m.clientId) m.clientId = `PBA${100000 + ++memSeq}` })
   entityCard(memberList[0], entity, filled, arnNo)
   const hid = handoverId || `HND-${ymd(regAt)}-${String(++hndSeq).padStart(4, '0')}`
   const c = {

@@ -28,7 +28,7 @@ function addType() { const t = newType.value.trim(); if (t && !draft.value.types
 function addHoliday() { draft.value.holidays.push({ date: '', name: '' }) }
 function toggleCh(key, ch, on) { const s = new Set(draft.value[key]); on ? s.add(ch) : s.delete(ch); draft.value[key] = ['wa', 'email'].filter((c) => s.has(c)) }
 const NUMS = [
-  ['Attendance levels', [['fullPct', 'Full from', '% of the actual length'], ['partialPct', 'Partial from', '% (below is Brief)'], ['lateMinutes', 'Joined late / left early', 'minutes']]],
+  ['Attendance levels', [['fullPct', 'Full from', '% of the actual length'], ['partialPct', 'Partial from', '% (below is Brief)'], ['lateMinutes', 'Joined late or left early', 'minutes']]],
   ['After the meet', [['followUpDays', 'Follow-up window', 'working days'], ['outcomeDays', 'Outcome window', 'days']]],
 ]
 </script>

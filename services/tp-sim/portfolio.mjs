@@ -205,7 +205,7 @@ export function businessOf(cid, purchases, now = Date.now()) {
 
   // transactions by week and month: amounts, counts, unique clients and clients transacting for the first time
   const tx = [...buys.map((b) => ({ date: b.date, kind: b.sip ? 'sip' : 'lumpsum', amount: b.amount, client: b.client, newSip: !!b.newSip })), ...redemptions.map((r) => ({ ...r, kind: 'redemption' }))].sort((a, b) => a.date - b.date)
-  // a client is new on their first NEW purchase (a lumpsum / fixed income purchase or a new SIP), never on a renewal or a redemption
+  // a client is new on their first NEW purchase (a lumpsum or fixed income purchase or a new SIP), never on a renewal or a redemption
   const firstSeen = new Map(); for (const x of tx) if ((x.kind === 'lumpsum' || x.newSip) && !firstSeen.has(x.client)) firstSeen.set(x.client, x.date)
   const bucket = (list, keyOf) => {
     const out = new Map()
@@ -224,7 +224,7 @@ export function businessOf(cid, purchases, now = Date.now()) {
   const weeks = Array.from({ length: 26 }, (_, i) => { const start = new Date(thisWeek); start.setDate(start.getDate() - (25 - i) * 7); const k = start.getTime(); const b = byW.get(k); return { start: k, sip: b?.sip || 0, lumpsum: b?.lumpsum || 0, redemption: b?.redemption || 0, ...counts(b) } })
   // the SIP book at each of the last 13 month-ends (the last one: today)
   const sipBook = range13(cur).map((k) => { const at = k === cur ? now : monthDay(k + 1, 1) - 1; const on = sips.filter((s) => s.start <= at && (!s.end || s.end > at)); return { key: k, count: on.length, monthly: sum(on) } })
-  // who holds what way: clients with a SIP, with a lumpsum / fixed income purchase, or both (from the slots)
+  // who holds what way: clients with a SIP, with a lumpsum or fixed income purchase, or both (from the slots)
   const sipWho = new Set(buys.filter((b) => b.sip && isClient(b.client)).map((b) => b.client)); const lumpWho = new Set(buys.filter((b) => !b.sip && isClient(b.client)).map((b) => b.client))
   const both = [...sipWho].filter((x) => lumpWho.has(x)).length
   const style = { sipOnly: sipWho.size - both, lumpsumOnly: lumpWho.size - both, both, none: clients - sipWho.size - lumpWho.size + both }

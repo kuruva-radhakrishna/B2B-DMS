@@ -64,7 +64,7 @@ const bulkMenu = computed(() => [
     <PageHeader :crumbs="[{ label: 'Junk', to: '/junk' }, { label: 'List', chevron: true }]" />
     <SilentFilterBar v-if="silentIds" :count="rows.length" @clear="clearSilent" />
     <ListToolbar v-model:search="search" v-model:quick-values="quickValues" v-model:advanced="advanced" v-model:sort="sort"
-      placeholder="BA Code / Name / Mobile" :quick="quick" :filter-fields="fields" :sort-fields="fields" @refresh="refresh" />
+      placeholder="BA Code, Name or Mobile" :quick="quick" :filter-fields="fields" :sort-fields="fields" @refresh="refresh" />
     <DataTable :bulk-options="bulkMenu" v-model:selection="selection" :columns="columns" :rows="rows" :loading="loading" selectable
       :total-label="`Total rows: ${rows.length}`" empty-text="The Junk folder is empty" @row-click="openRecord">
       <template #cell-cid="{ row }"><span class="tabular text-ink-gray-6">{{ row.cid }}</span></template>

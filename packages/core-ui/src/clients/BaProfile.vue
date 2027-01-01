@@ -26,7 +26,7 @@ function save() { emit('save', JSON.parse(JSON.stringify(draft.value))); reset()
 
 const input = 'w-full rounded-4 border-outline-gray-2 bg-surface-base py-1.5 text-base text-ink-gray-8 placeholder-ink-gray-4 focus:border-outline-gray-4 focus:ring-0 disabled:bg-surface-gray-1 disabled:text-ink-gray-6'
 const chip = (on) => ['h-7 rounded-4 border px-2.5 text-sm transition disabled:cursor-default', on ? 'border-transparent bg-surface-gray-7 font-medium text-white' : 'border-outline-gray-2 text-ink-gray-7 enabled:hover:bg-surface-gray-2 disabled:text-ink-gray-5']
-const chipGroups = [['pitchGaps', 'Product Gaps / Pitch Focus', PITCH_GAPS], ['requestedActions', 'Requested / Next Actions', REQUESTED_ACTIONS]]
+const chipGroups = [['pitchGaps', 'Products to Pitch', PITCH_GAPS], ['requestedActions', 'Next Actions', REQUESTED_ACTIONS]] // 31 Dec 2026: no "A / B" labels
 </script>
 <template>
   <div class="space-y-4" data-testid="ba-profile">
@@ -42,14 +42,14 @@ const chipGroups = [['pitchGaps', 'Product Gaps / Pitch Focus', PITCH_GAPS], ['r
     <div class="space-y-3 border-t pt-4">
       <div class="text-base font-medium text-ink-gray-8">Practice Scale &amp; Priority</div>
       <div class="grid grid-cols-1 gap-x-4 gap-y-3 min-[480px]:grid-cols-2 sm:grid-cols-3">
-        <label class="block"><span class="mb-1 block text-sm text-ink-gray-6">Priority / Rating</span>
+        <label class="block"><span class="mb-1 block text-sm text-ink-gray-6">Rating</span>
           <DataSelect v-model="draft.rating" :disabled="disabled" placeholder="Select Rating" :options="RATINGS.map((r) => ({ value: r, label: `${r} Star` }))" /></label>
-        <label class="block"><span class="mb-1 block text-sm text-ink-gray-6">Experience (Yrs / Mos)</span>
-          <input v-model="draft.baProfile.yearsExp" :disabled="disabled" :class="input" placeholder="e.g. 5 Years / Not BA" /></label>
+        <label class="block"><span class="mb-1 block text-sm text-ink-gray-6">Experience</span>
+          <input v-model="draft.baProfile.yearsExp" :disabled="disabled" :class="input" placeholder="e.g. 5 years" /></label>
         <label class="block"><span class="mb-1 block text-sm text-ink-gray-6">Practice Type</span>
           <DataSelect v-model="draft.baProfile.practiceType" :disabled="disabled" placeholder="Select Practice Type" :options="PRACTICE_TYPES" /></label>
         <label class="block"><span class="mb-1 block text-sm text-ink-gray-6">Existing Practice AUM</span>
-          <input v-model="draft.baProfile.practiceAum" :disabled="disabled" :class="input" placeholder="e.g. ₹5 Cr / ₹60 Lakh" /></label>
+          <input v-model="draft.baProfile.practiceAum" :disabled="disabled" :class="input" placeholder="e.g. ₹5 Cr" /></label>
         <label class="block"><span class="mb-1 block text-sm text-ink-gray-6">No. of Clients</span>
           <input v-model="draft.baProfile.clientCount" type="number" min="0" :disabled="disabled" :class="input" placeholder="e.g. 300" /></label>
       </div>
@@ -74,7 +74,7 @@ const chipGroups = [['pitchGaps', 'Product Gaps / Pitch Focus', PITCH_GAPS], ['r
         </div>
       </div>
       <div>
-        <div class="mb-1 text-sm text-ink-gray-6">Registered Broker(s) / Platforms</div>
+        <div class="mb-1 text-sm text-ink-gray-6">Brokers and Platforms</div>
         <div class="flex flex-wrap gap-1.5">
           <button v-for="o in REGISTERED_BROKERS" :key="o" type="button" :disabled="disabled" :aria-pressed="draft.baProfile.brokers.includes(o)" :class="chip(draft.baProfile.brokers.includes(o))" @click="toggle(draft.baProfile, 'brokers', REGISTERED_BROKERS, o)">{{ o }}</button>
         </div>
@@ -92,7 +92,7 @@ const chipGroups = [['pitchGaps', 'Product Gaps / Pitch Focus', PITCH_GAPS], ['r
       <div class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-3">
         <label class="block"><span class="mb-1 block text-sm text-ink-gray-6">Current Broker Pain Point</span>
           <DataSelect v-model="draft.baProfile.brokerPainPoint" :disabled="disabled" :options="PAIN_POINTS" /></label>
-        <label class="block sm:col-span-2"><span class="mb-1 block text-sm text-ink-gray-6">Meeting Remarks / Discovery Notes</span>
+        <label class="block sm:col-span-2"><span class="mb-1 block text-sm text-ink-gray-6">Meeting Notes</span>
           <textarea v-model="draft.baProfile.remarks" rows="2" :disabled="disabled" :class="input" placeholder="Summary of current business, client base, product gaps, and next steps..." /></label>
       </div>
     </div>

@@ -36,7 +36,7 @@ import { MEDIA_EXTENSIONS } from '@mh/core-ui/meet/client.js'
 import { downline } from '@/services/access'
 import { FUNNEL_STEPS } from '@mh/core-ui/meet/funnel.js'
 import { startOfDay } from '@mh/core-ui/dash/rules.js'
-import { MEET_CALL_RESPONSE, audienceHasSite, audienceOfSite, inviterIds, teamChoices, directoryAsUsers, bulkSettingsOf, bulkSettingsProblems, detailsProblems, scheduleProblems, defaultSchedule, shiftSchedule, duplicateStart, nonWorkingReason, isWorkingDay, fullDate, dayMonth, clock12, bulkTemplate, bulkMessage, icsOf, DEFAULT_EMAIL_INTRO, SAMPLE_LINK } from '@mh/core-ui/meet/bulk.js'
+import { MEET_CALL_RESPONSE, audienceHasSite, audienceOfSite, audienceOf, audienceSites, inviterIds, teamChoices, directoryAsUsers, bulkSettingsOf, bulkSettingsProblems, detailsProblems, scheduleProblems, defaultSchedule, shiftSchedule, duplicateStart, nonWorkingReason, isWorkingDay, fullDate, dayMonth, clock12, bulkTemplate, bulkMessage, icsOf, DEFAULT_EMAIL_INTRO, SAMPLE_LINK } from '@mh/core-ui/meet/bulk.js'
 // product owner 28 Dec 2026: recurring 1-Many meets
 import { seriesSessions, isUpcomingSession, cleanRecurrence, recurrenceProblems, defaultRecurrence, sameRule, sessionDates, ruleText } from '@mh/core-ui/meet/recurrence.js'
 
@@ -91,7 +91,7 @@ export const meetById = (id) => useDb().meetCache.find((m) => m.meetId === id) |
  */
 export function meetVisibleTo(m, userId = useDb().sessionUserId) {
   const u = useDb().userById(userId); if (!m || !u) return false
-  if (!audienceHasSite(m.audience, SITE.key)) return false // a meet belongs to one website's people (MEET-002)
+  if (!audienceHasSite(m.audience, SITE.key)) return false // only meets whose audience reaches this website (31 Dec 2026: unregistered, registered or both)
   if (u.role === 'Admin') return true
   return inviterIds(useDb().users, m.whoCanInvite).has(u.id)
 }
@@ -121,11 +121,13 @@ export async function publishDirectory() {
   const r = await MC.putDirectory(list); if (r.ok) publishedDirectory = key
   return r
 }
-/** Prospect DMS Admin: both websites' employees (for "Who can invite" and "visible to N employees"). */
+/** Admin: both websites' employees (for "Who can invite" and "visible to N employees" on a meet for both sites; 31 Dec 2026). */
 export async function loadDirectory() {
   if (!canManageBulkMeets()) return denied()
   await publishDirectory()
-  return { ok: true } // audiences are never mixed across websites: only this website's employees are needed
+  const r = await MC.getDirectory()
+  if (r.ok) useDb().meetDirectory = r.sites || {}
+  return { ok: true }
 }
 const siteUsers = (site) => (site === SITE.key ? useDb().users : directoryAsUsers(useDb().meetDirectory?.[site]?.employees))
 /** Employees who will see a meet, per website: { prospect, investor } (Admins included, inactive people not). null = the other
@@ -138,10 +140,10 @@ export function audienceCounts(audience, whoCanInvite) {
   }
   return out
 }
-/** Teams and people to choose from in "Who can invite" (both websites, by MHF ID). */
-export function inviteChoices() {
+/** Teams and people to choose from in "Who can invite": the employees of each website the audience reaches (by MHF ID). */
+export function inviteChoices(audience = audienceOfSite(SITE.key)) {
   const all = new Map()
-  for (const site of [SITE.key]) for (const u of siteUsers(site)) if (u.active !== false && u.role !== 'Admin' && !all.has(u.mhf_id)) all.set(u.mhf_id, u)
+  for (const site of audienceSites(audience)) for (const u of siteUsers(site)) if (u.active !== false && u.role !== 'Admin' && !all.has(u.mhf_id)) all.set(u.mhf_id, u)
   const people = [...all.values()].sort((a, b) => a.name.localeCompare(b.name))
   return { teams: teamChoices(people), people: people.map((u) => ({ value: u.mhf_id, label: `${u.name} (${u.mhf_id}) · ${roleLabel(u.role)}` })) }
 }
@@ -182,7 +184,7 @@ export function newMeetDraft(base = null, { duplicate = false } = {}) {
     recurring: !!base?.seriesId, recurrence, registration: base?.registration || 'one', seriesId: duplicate ? null : base?.seriesId || null, scope: 'this', moveRegistered: false, // product owner 28 Dec 2026
     type: base?.type || s.types[0], topic: base?.topic || '', date: isoDay(start), time: clock(start), duration: base?.duration || 60,
     hostedBy: base?.hostedBy || s.hostedBy, speakers: base?.speakers || '', agenda: base?.agenda || ms.email?.agenda || '', // asked once (9 Dec 2026)
-    audience: audienceOfSite(SITE.key), whoCanInvite: base?.whoCanInvite ? JSON.parse(JSON.stringify(base.whoCanInvite)) : { mode: 'all', teams: [], people: [] },
+    audience: base?.audience ? audienceOf(base.audience, base.createdSite) : audienceOfSite(SITE.key), whoCanInvite: base?.whoCanInvite ? JSON.parse(JSON.stringify(base.whoCanInvite)) : { mode: 'all', teams: [], people: [] },
     regCloses: base && base.registrationClosesAt && base.registrationClosesAt !== base.start ? 'custom' : 'start', regClosesDate: '', regClosesTime: '',
     allowCommonLink: false, // no common link (21 Dec 2026): every person is registered
     expectedSize: base?.expectedSize || '', // V4 §3.5: a planning number in the editor only; Zoom allows 495 registrations (Large Meeting 500, hosts included)
@@ -622,7 +624,7 @@ export async function createOneToOneEvent({ clientId, type = 'Video Conference',
   return ok({ event: stored })
 }
 /** Reschedule (date, time, length) and change people; the Meet link is kept (§5.7). */
-export async function updateOneToOne(e, { type, start, duration, attendees, memberKey, memberKeys = null, sendClientInvite, sendUpdates = null, saveContacts = null, title, description }) {
+export async function updateOneToOne(e, { type, start, duration, attendees, memberKey, memberKeys = null, sendClientInvite, sendUpdates = null, saveContacts = null, title, description, notifications = null }) {
   if (!canManageEvent(e)) return fail('NO_PERMISSION')
   const c = db().clientById(e.clientId); const m = memberOf(c, memberKey || e.meeting.clientMemberKey) || peopleOf(c)[0]
   const me = db().sessionUserId
@@ -642,7 +644,7 @@ export async function updateOneToOne(e, { type, start, duration, attendees, memb
   if (!r.ok) return r
   const added = others.filter((id) => !e.attendees.includes(id))
   const keys = [...new Set([m.key, ...(memberKeys || meetingPeople(e)).filter((k) => k !== m.key && peopleOf(c).some((p) => p.key === k))])]
-  Object.assign(e, { start: st, end: st + dur * MIN, attendees: [owner, ...others], clientNames: keys.map((k) => fullName(memberOf(c, k))), ...(title != null ? { title } : {}), ...(description != null ? { description } : {}), ...(isVideoType(type) ? { type } : {}) })
+  Object.assign(e, { start: st, end: st + dur * MIN, attendees: [owner, ...others], clientNames: keys.map((k) => fullName(memberOf(c, k))), ...(title != null ? { title } : {}), ...(description != null ? { description } : {}), ...(notifications ? { notifications } : {}), ...(isVideoType(type) ? { type } : {}) })
   e.meeting = { ...e.meeting, clientMemberKey: m.key, memberKeys: keys, sendClientInvite: !!(sendClientInvite && clientEmail), ...(sendUpdates ? { sendUpdates } : {}), ...(saveContacts != null ? { contactSync: contactSyncOf(clientEmail, saveContacts) } : {}), duration: dur }
   const where = { path: `/record/${c.id}`, query: { tab: 'events' } }
   if (moved) notify([owner, ...others].filter((id) => id !== me && !added.includes(id)), 'MEET-MOVED', `The 1-1 meeting with ${fullName(m)} is now on ${meetDate(st)} at ${meetTime(st)}. The link stays the same.`, where, null, { tab: 'Events' }) // copy: docs/COPY_FOR_APPROVAL.md
@@ -831,7 +833,7 @@ function invitesByOwner(meetId) {
 function applyMeetChanges(prev, next) {
   const now = Date.now()
   for (const m of next) {
-    if (!audienceHasSite(m.audience, SITE.key)) continue // not this website's meet (cannot happen now that audiences are never mixed)
+    if (!audienceHasSite(m.audience, SITE.key)) continue // a meet for the other website only
     const old = prev.find((x) => x.meetId === m.meetId)
     if (!old) {
       // Admin created a bulk meet: everyone in "Who can invite" in this website (§4.2 step 3, §12)
@@ -1619,8 +1621,8 @@ function recordingsDrill(ids, label) {
 }
 
 const INFO = { // the (i) of each card; text listed in docs/COPY_FOR_APPROVAL.md
-  funnel: 'The latest bulk meet in the period: invited people of the people in view. Every number opens the meet\'s People tab with exactly those people.',
-  quality: 'Of the people invited to that meet who attended: share of the actual meeting length (Full / Partial / Brief, Events → Bulk Meet → Defaults), late and early by the threshold.',
+  funnel: 'The latest bulk meet in the period: invited people of the people in view. Every number opens the meet\'s Clients tab with exactly those people.',
+  quality: 'Of the people invited to that meet who attended: share of the actual meeting length (Full, Partial or Brief, Events → Bulk Meet → Defaults), late and early by the threshold.',
   common: 'People sent the common link: Zoom cannot tell who they were, so the RM confirms each one.',
   one: '1-1 meetings (Google Meet) created by the people in view, starting in the period.',
   inPerson: 'In-person meetings created by the people in view, starting in the period, whose time has passed.',
@@ -3095,8 +3097,7 @@ export async function updateInternalMeeting(e, { start, duration, attendees, tit
   const moved = st !== e.start || dur !== oldDur
   if (moved && st <= Date.now()) return fail('BAD_REQUEST', 'The meeting must start in the future.')
   const others = [...new Set((attendees || e.attendees).filter((id) => id !== owner))]
-  const runners = new Set(onboardingRunners(type || e.type, e.clientId).allowed)
-  const notAllowed = attendeeProblem(others.filter((id) => !e.attendees.includes(id) && !runners.has(id))); if (notAllowed) return fail('NO_PERMISSION', notAllowed)
+  const notAllowed = attendeeProblem(others.filter((id) => !e.attendees.includes(id))); if (notAllowed) return fail('NO_PERMISSION', notAllowed)
   const t = String(title ?? e.title).trim() || e.title
   const r = await MC.updateOneToOneMeeting(e.meeting.providerId, { start: st, duration: dur, title: t, internalAttendeeEmails: emailsOfUsers(others), clientEmail: null, sendClientInvite: false })
   if (!r.ok) return r

@@ -34,7 +34,7 @@ export function meetSettingsProblems(s) {
   return out
 }
 const LABELS = {
-  reminderDaysBefore: 'Days before', reminderHoursBefore: 'Hours before', fullPct: 'Full from', partialPct: 'Partial from', lateMinutes: 'Late / early threshold',
+  reminderDaysBefore: 'Days before', reminderHoursBefore: 'Hours before', fullPct: 'Full from', partialPct: 'Partial from', lateMinutes: 'Late and early threshold',
   followUpDays: 'Follow-up window', outcomeDays: 'Outcome window', uploadMaxGb: 'Largest file', missingRecordingHours: 'Missing recording after', recordingEscalateHours: 'Missing recording escalation',
 }
 

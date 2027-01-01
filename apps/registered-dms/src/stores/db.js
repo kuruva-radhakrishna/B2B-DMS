@@ -91,10 +91,10 @@ export const useDb = defineStore('db', {
     if (!s.jobs) s.jobs = { lastDailyRun: new Date().toDateString() }
     if (!s.emailTemplates) s.emailTemplates = EMAIL_TEMPLATES.map((t, i) => ({ id: 'ET-' + (i + 1), ...t, enabled: true }))
     // Every person has their own Client ID (product-owner decision 06 Nov 2026). The primary's ID is the record ID.
-    for (const c of s.clients) c.members.forEach((m, i) => { if (i === 0) m.clientId = c.id; else if (!m.clientId) m.clientId = `CRM-LEAD-2026-${String(++s.seq).padStart(5, '0')}` })
+    for (const c of s.clients) c.members.forEach((m, i) => { if (i === 0) m.clientId = c.id; else if (!m.clientId) m.clientId = `PBA${100000 + (++s.seq)}` })
     for (const c of s.clients) if (['Investor', 'Unassigned'].includes(c.stage)) c.members.forEach((m) => { if (m.pan && m.panVerified === undefined && (!c.verifiedKeys || c.verifiedKeys.includes(m.key))) m.panVerified = true })
     // Investor CID = Client ID: seeded investors' verified people get their platform CID
-    for (const c of s.clients) if (c.cid) c.members.forEach((m, i) => { if (i === 0) m.cid = c.cid; else if (!m.cid && m.panVerified) m.cid = 'BA' + String(50000 + ++s.seq).padStart(6, '0').slice(-6) })
+    for (const c of s.clients) if (c.cid) c.members.forEach((m, i) => { if (i === 0) m.cid = c.cid; else if (!m.cid && m.panVerified) m.cid = 'BA' + (10000 + (++s.seq % 90000)) })
     // Note pins are per user and per screen (D05 §2.7): migrate the old single flags to the creator's pins
     for (const n of s.notes || []) if (!n.pins) n.pins = { home: n.pinnedHome ? [n.createdBy] : [], client: n.pinnedClient ? [n.createdBy] : [] }
     return s
@@ -107,7 +107,7 @@ export const useDb = defineStore('db', {
   actions: {
     nextId(prefix) { this.seq++; return `${prefix}-${this.seq}` },
     /** System-generated Client ID: never edited, never reused (D03 §2.1). */
-    newClientId() { this.seq++; return `CRM-LEAD-2026-${String(this.seq).padStart(5, '0')}` },
+    newClientId() { this.seq++; return `PBA${100000 + (this.seq)}` },
     /** Saving is automatic (sync.js); kept so older call sites still work. */
     persist() {},
     /** Reset this website's database to its seed (the server empties it; the first browser to load writes the seed). */

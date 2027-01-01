@@ -48,7 +48,7 @@ const uname = (id) => db.userById(id)?.name || ''
           <div v-if="d.status === 'Completed'" class="mb-2 inline-block rounded-full bg-surface-green-2 px-2 py-0.5 text-xs text-ink-green-7">Final Transaction: {{ inr(d.finalAmount) }}</div>
           <div class="grid grid-cols-[1fr_1fr_auto] gap-4 text-sm">
             <div><div class="text-xs font-medium uppercase tracking-wide text-ink-gray-5">Products</div><div class="mt-1 text-ink-gray-8">{{ dealProductsText(d) }}</div></div>
-            <div><div class="text-xs font-medium uppercase tracking-wide text-ink-gray-5">Scheme / Issuer Details</div><div class="mt-1 text-ink-gray-8">{{ dealSchemeText(d) }}</div></div>
+            <div><div class="text-xs font-medium uppercase tracking-wide text-ink-gray-5">Scheme Details</div><div class="mt-1 text-ink-gray-8">{{ dealSchemeText(d) }}</div></div>
             <div class="text-right">
               <div class="text-xs font-medium uppercase tracking-wide text-ink-gray-5">Total Amount</div>
               <div class="mt-1 text-lg font-semibold text-ink-gray-9" :class="d.status === 'Rejected' && 'line-through'">{{ inr(d.total) }}</div>

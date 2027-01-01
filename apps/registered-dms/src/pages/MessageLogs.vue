@@ -62,7 +62,7 @@ function open(r) { router.push(`/record/${r.clientId}?tab=${isWa.value ? 'whatsa
   <div class="flex h-full flex-col">
     <PageHeader :crumbs="[{ label: title, to: isWa ? '/whatsapp-logs' : '/email-logs' }, { label: 'List', chevron: true }]" />
     <ListToolbar v-model:search="L.search.value" v-model:quick-values="L.quickValues.value" v-model:advanced="L.advanced.value" v-model:sort="L.sort.value"
-      placeholder="BA Code / Name" :quick="quick" :filter-fields="filterFields" :sort-fields="sortFields" @refresh="L.refresh" />
+      placeholder="BA Code or Name" :quick="quick" :filter-fields="filterFields" :sort-fields="sortFields" @refresh="L.refresh" />
     <SilentFilterBar v-if="L.silentIds.value" :count="L.rows.value.length" @clear="L.clearSilent" />
     <DataTable :key="channel" :columns="columns" :rows="L.rows.value" :loading="L.loading.value" uppercase :empty-text="`No ${isWa ? 'WhatsApp messages' : 'emails'} found`" @row-click="open">
       <template #cell-stage="{ row }">{{ stageLabel(row.stage) }}</template>

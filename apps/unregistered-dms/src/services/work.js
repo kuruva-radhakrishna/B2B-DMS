@@ -93,7 +93,7 @@ function assertAssignee(id) {
 }
 const CLOSED_TASK = ['Completed', 'Rejected', 'Expired']
 export function createTask(t) {
-  for (const [k, l] of [['title', 'Title'], ['priority', 'Priority'], ['assignedTo', 'Assigned To']]) if (!t[k]) throw new RuleError(`${l} is mandatory.`)
+  for (const [k, l] of [['title', 'Title'], ['priority', 'Priority'], ['assignedTo', 'Assigned to']]) if (!t[k]) throw new RuleError(`${l} is mandatory.`)
   assertAssignee(t.assignedTo)
   const task = { id: db().nextId('TK'), remark: '', description: '', createdBy: db().sessionUserId, createdAt: now(), updatedAt: now(), ...t, status: 'To-Do' }
   db().tasks.push(task)

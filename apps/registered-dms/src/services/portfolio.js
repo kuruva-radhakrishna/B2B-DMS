@@ -126,12 +126,12 @@ const sumOf = (l, f) => l.reduce((t, x) => t + f(x), 0)
 const pctOf = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : null)
 
 const PRODUCTS = ['MF Equity', 'MF Debt', 'MF SIF', 'MF Gift City', 'FD', 'RBI Bond', 'Capital Gain Bond', 'NCD', 'Others'] // PFI-007
-const productName = (k) => (k === 'MF Equity' ? 'MF Equity/Hybrid' : k)
+const productName = (k) => (k === 'MF Equity' ? 'MF Equity and Hybrid' : k)
 const GROUPS = [['Equity & Hybrid MF', ['MF Equity']], ['Debt MF', ['MF Debt']], ['Fixed income', ['FD', 'RBI Bond', 'Capital Gain Bond', 'NCD']]] // PFI-007
 
 /**
  * Investing cadence (30 Dec 2026): in how many of the last 12 complete months the BA's clients made a new purchase (a new
- * SIP or a lumpsum / fixed income purchase; not SIP renewals, not redemptions - the same basis as Active / Inactive).
+ * SIP or a lumpsum or fixed income purchase; not SIP renewals, not redemptions - the same basis as Active / Inactive).
  * 9-12 Regular, 4-8 Occasional, 1-3 Sporadic.
  */
 function cadenceOf(p, cur) {
@@ -188,7 +188,7 @@ function chartsOf(c, p, t) {
 function timelineOf(p, t) {
   const cur = monthKey(t); const first = p.firstMonth ?? cur
   const row = (x, label, title, partial) => {
-    // a transaction = a new SIP, a lumpsum / fixed income purchase or a redemption. SIP renewals (later instalments) are money in,
+    // a transaction = a new SIP, a lumpsum or fixed income purchase or a redemption. SIP renewals (later instalments) are money in,
     // shown in Amount, but not new transactions (product owner, 29 Dec 2026). Average ticket = new money per new purchase.
     const sipNewCount = x.sipNewCount || 0; const renewals = Math.max(0, (x.sipCount || 0) - sipNewCount)
     const txns = sipNewCount + x.lumpsumCount + x.redemptionCount; const buys = sipNewCount + x.lumpsumCount

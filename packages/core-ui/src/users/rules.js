@@ -33,6 +33,9 @@ export function serverAllows(user, site) {
 }
 
 // ---------------------------------------------------------------- switches (B2B_09 §9)
+// "Create 1-Many Meet" and "Send Bulk Meet Invites" were taken out on 31 Dec 2026: only Admin creates a bulk meet (product
+// owner, 30 Dec 2026) and invitations go person by person or from the meet's own schedule, so both switches did nothing.
+// Values saved for them before are ignored.
 export const SWITCHES = [
   { key: 'wa_template', label: 'WhatsApp: Send Template', desc: 'Send an approved WhatsApp template while the 12-hour window is open, and meet invites, reminders and join links to individual participants.' },
   { key: 'wa_custom', label: 'WhatsApp: Send Custom Message', desc: 'Free text, only as a reply within 24 hours of the person\'s last message. Never for meet or track messages.' },
@@ -41,8 +44,6 @@ export const SWITCHES = [
   { key: 'email_custom', label: 'Email: Send Custom Message', desc: 'As the WhatsApp custom switch, for email. A reply to a person\'s email is a custom message.' },
   { key: 'create_prospect', label: 'Create Prospect', desc: '+ Create on the Prospect list. The new Prospect still goes through approval, the F3 check and the 1500 check.' },
   { key: 'play_recordings', label: 'Play Call Recordings', desc: 'The player in Call Details, for calls the person may already see. Never widens visibility.' },
-  { key: 'create_meet', label: 'Create 1-Many Meet', desc: '+ Create Meet; create meets and occurrences, cancel and reschedule meets the person owns or hosts.' },
-  { key: 'bulk_invites', label: 'Send Bulk Meet Invites', desc: 'Send invites and reminders to all or many registrants of an occurrence in one action, as templates.' },
   { key: 'lnd_manage', label: 'Manage L&D content & Tracks', desc: 'Add, version and archive B2B content in the Document Repository and Quiz, build tracks and manage product-update subscriptions. Off: view and share only.' },
 ]
 export const SWITCH_KEYS = SWITCHES.map((s) => s.key)
@@ -56,8 +57,6 @@ const MATRIX = {
   email_custom: [0, 0, 0, 0, NA, NA, 0],
   create_prospect: [1, 1, 0, 0, NA, NA, 1],
   play_recordings: [0, 1, 1, 1, NA, NA, 1],
-  create_meet: [NA, 1, 1, 1, 1, 1, 1],
-  bulk_invites: [NA, 1, 1, 1, 1, 1, 1],
   lnd_manage: [NA, 0, 0, 0, 1, 1, 1],
 }
 /** Ceiling: true when the switch is N/A for this role (it stays off whatever the default or an override says). */
@@ -98,11 +97,11 @@ export function overridesFor(role, values, table = {}) {
 export const MODULE_MATRIX = [
   ['Dashboard (both servers)', 'Own', 'Own + Team', 'Own + Team', 'Own + Team', 'L&D dashboard', 'L&D dashboard (team)', 'All'],
   ['Pool', 'Own batch of 20', 'Own + Team batches', 'Own + Team batches', 'Own + Team batches', 'N', 'N', 'Whole Pool, search, bulk'],
-  ['Prospects / Leads / BAs', 'Own', 'Own + Team', 'Own + Team', 'Own + Team', 'Participants, read-only', 'Participants, read-only', 'All'],
+  ['Prospects, Leads and BAs', 'Own', 'Own + Team', 'Own + Team', 'Own + Team', 'Participants, read-only', 'Participants, read-only', 'All'],
   ['Portfolio & Insights tab', 'Own', 'Own + Team', 'Own + Team', 'Own + Team', 'N', 'N', 'All, incl. queue BAs'],
   ['Inactive BA Queue', 'N', 'N', 'N', 'N', 'N', 'N', 'Y'],
   ['Deals', 'Own', 'Own + Team', 'Own + Team', 'Own + Team', 'N', 'N', 'All'],
-  ['Meets', 'Own records\' meets; caller', 'Own + Team; create with switch', 'Own + Team; create with switch', 'Own + Team; create with switch', 'Own meets; create with switch', 'Own + Team meets', 'All'],
+  ['Meets', 'Own', 'Own + Team', 'Own + Team', 'Own + Team', 'Own', 'Own + Team', 'All; creates bulk meets'],
   ['L&D content (Repository, Quiz)', 'View, share', 'View, share', 'View, share', 'View, share', 'Manage with switch', 'Manage with switch', 'Manage'],
   ['Learning Tracks', 'Enrol own records', 'Enrol own + team records', 'Enrol own + team records', 'Enrol own + team records', 'Own tracks; manage with switch', 'Own + Team tracks', 'All'],
   ['Notes', 'Own', 'Own + read team', 'Own + read team', 'Own + read team', 'Own', 'Own + read team', 'Read all'],

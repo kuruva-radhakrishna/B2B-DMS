@@ -13,7 +13,7 @@ const errors = []; page.on('pageerror', (e) => errors.push(String(e))); page.on(
 await page.goto(BASE + '/#/login', { timeout: 300000 }); await page.waitForSelector('input[autocomplete=username]', { timeout: 300000 })
 await page.fill('input[autocomplete=username]', 'MHF500001'); await page.click('button[type=submit]')
 await page.waitForSelector('nav a', { timeout: 300000 })
-await page.goto(BASE + '/#/record/CRM-LEAD-2026-03824?tab=whatsapp'); await page.waitForTimeout(7000)
+await page.goto(BASE + '/#/record/PBA103824?tab=whatsapp'); await page.waitForTimeout(7000)
 const q = page.locator('[data-testid=wa-quick-replies]').last(); await q.scrollIntoViewIfNeeded()
 const bubble = q.locator('xpath=..'); await page.screenshot({ path: path.join(OUT, 'wa-buttons.png'), clip: await bubble.boundingBox() })
 console.log('errors:', errors.length ? errors.join('\n') : 'none')

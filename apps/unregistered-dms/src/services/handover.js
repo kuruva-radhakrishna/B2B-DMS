@@ -8,7 +8,7 @@ import { transact } from '@/stores/sync'
 import { RuleError, clientName, fullName, clearWindows, clockStart, capStart } from './lifecycle'
 import { notify } from './notify'
 import { bridge, tp, loadContract } from './bridge'
-import { isInvestorMember, workableMembers, raiseException, normalize } from './family'
+import { isInvestorMember, workableMembers, raiseException, normalize, TWO_RMS } from './family'
 // B2B: no family concept (P2a)
 export const familyDoneText = (c) => `Congratulations! ${clientName(c)} (${c.id}) is registered as a Business Associate on the Money Honey Transaction Platform. The record is now in Registered B2B.`
 
@@ -184,8 +184,8 @@ function applyConversion(clientId, verifiedRows, investorPrimaryKey, contract) {
   for (const o of db().clients) {
     if (o.id === c.id || !['Prospect', 'Lead'].includes(o.stage) || o.assignedTo === c.assignedTo) continue
     if (o.members.some((m) => (m.contacts || []).some((x) => nums.has(normalize(x.mobile))))) {
-      const e = raiseException('Two IS on one BA', `${clientName(o)} (${o.id}) holds a number of a person just registered from record ${c.id}. Calls blocked until resolved.`, { clientId: o.id, ref: c.familyId })
-      o.callBlocked = { reason: 'Two IS on one BA', exceptionId: e?.id || null }
+      const e = raiseException(TWO_RMS, `${clientName(o)} (${o.id}) holds a number of a person just registered from record ${c.id}. Calls to this client are blocked until Admin marks this as solved.`, { clientId: o.id, ref: c.familyId })
+      o.callBlocked = { reason: TWO_RMS, exceptionId: e?.id || null }
     }
   }
   // 8. Activity

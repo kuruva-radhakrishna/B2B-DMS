@@ -62,7 +62,9 @@ export function isDnd(value, exceptClientId = null) {
   return !!owner && owner !== exceptClientId
 }
 
-// ---------------- Admin exceptions (shown on the Data Boundary page) ----------------
+// ---------------- Admin exceptions (Exceptions page; Admin closes them in services/exceptions.js) ----------------
+export const TWO_RMS = 'Two RMs on one BA'
+export const MATCHES_CLIENT = 'Matches an existing client'
 export function raiseException(type, text, refs = {}) {
   const s = db()
   if (!s.exceptions) s.exceptions = []
@@ -70,12 +72,12 @@ export function raiseException(type, text, refs = {}) {
   if (refs.clientId && s.exceptions.some((e) => !e.resolved && e.type === type && e.clientId === refs.clientId && (e.ref || null) === (refs.ref || null))) return null
   const e = { id: s.nextId('EXC'), type, text, at: now(), resolved: false, ...refs }
   s.exceptions.unshift(e)
-  notify(s.users.filter((u) => u.role === 'Admin').map((u) => u.id), 'EXC', `${type}: ${text}`)
+  notify(s.users.filter((u) => u.role === 'Admin').map((u) => u.id), 'EXC', `${type}: ${text}`, { path: '/exceptions' })
   return e
 }
 export function resolveException(id, note = '') {
   const e = db().exceptions?.find((x) => x.id === id); if (!e) return
   e.resolved = true; e.resolvedAt = now(); e.resolvedBy = db().sessionUserId; e.note = note
-  // "Two IS on one BA": the other record may be called again once Admin resolves it (DECISION-19)
-  if (['Two IS on one BA', 'Two IS on one family'].includes(e.type) && e.clientId) { const c = db().clientById(e.clientId); if (c) c.callBlocked = null }
+  // two RMs on one BA: the other record may be called again once Admin has solved every one raised on it (DECISION-19)
+  if (e.type === TWO_RMS && e.clientId && !db().exceptions.some((x) => !x.resolved && x.type === TWO_RMS && x.clientId === e.clientId)) { const c = db().clientById(e.clientId); if (c) c.callBlocked = null }
 }

@@ -23,7 +23,7 @@ import AdvisorPicker from '@/components/modals/AdvisorPicker.vue'
 import JunkDialog from '@/components/modals/JunkDialog.vue'
 
 const db = useDb(); const router = useRouter()
-const row = (c) => ({ id: c.id, c, name: clientName(c), firm: c.members[0].extra?.firm_name || '--', arn: maskId(c.members[0].extra?.arn || '--'), rawArn: c.members[0].extra?.arn || '', mobile: primaryMobile(c), cityState: cityState(c), email: c.members[0].emails?.[0]?.email || '--', source: c.source, importDate: c.importDate, state: c.poolHold ? 'Held – matches an existing family' : c.poolState || 'Active', batchOf: c.batchOf })
+const row = (c) => ({ id: c.id, c, name: clientName(c), firm: c.members[0].extra?.firm_name || '--', arn: maskId(c.members[0].extra?.arn || '--'), rawArn: c.members[0].extra?.arn || '', mobile: primaryMobile(c), cityState: cityState(c), email: c.members[0].emails?.[0]?.email || '--', source: c.source, importDate: c.importDate, state: c.poolHold ? 'Held: matches an existing client' : c.poolState || 'Active', batchOf: c.batchOf })
 
 // ---- Specialist batch ----
 const full = computed(() => plCount(db.sessionUserId) >= LIMITS.PL_LIMIT)
@@ -80,7 +80,7 @@ const batchColumns = [{ key: 'name', label: 'Name', width: '220px' }, { key: 'mo
     <!-- ADMIN POOL -->
     <template v-if="isAdmin()">
       <ListToolbar v-model:search="L.search.value" v-model:quick-values="L.quickValues.value" v-model:advanced="L.advanced.value" v-model:sort="L.sort.value"
-        placeholder="Name / Mobile No. / ARN" :quick="quick" :filter-fields="adminColumns.map((c) => ({ key: c.key, label: c.label }))" :sort-fields="adminColumns.map((c) => ({ key: c.key, label: c.label }))" :more="adminMore" @refresh="L.refresh" />
+        placeholder="Name, Mobile No. or ARN" :quick="quick" :filter-fields="adminColumns.map((c) => ({ key: c.key, label: c.label }))" :sort-fields="adminColumns.map((c) => ({ key: c.key, label: c.label }))" :more="adminMore" @refresh="L.refresh" />
       <SilentFilterBar v-if="L.silentIds.value" :count="L.rows.value.length" @clear="L.clearSilent" />
       <DataTable v-model:selection="selection" :bulk-options="bulkMenu" :columns="adminColumns" :rows="L.rows.value" :loading="L.loading.value" selectable
         :total-label="`Total rows: ${L.rows.value.length.toLocaleString('en-IN')}`" @row-click="L.openRecord">
@@ -105,12 +105,12 @@ const batchColumns = [{ key: 'name', label: 'Name', width: '220px' }, { key: 'mo
         @row-click="L.openRecord">
         <template #cell-name="{ row }"><UserChip :name="row.name" full /></template>
         <template #cell-mobile="{ row }"><span class="tabular">{{ maskPhoneX(row.mobile) }}</span></template>
-        <template #cell-email="{ row }"><span :class="row.email !== '--' && 'text-ink-blue-link'">{{ row.email !== '--' ? maskEmail(row.email) : '--' }}</span></template>
+        <template #cell-email="{ row }">{{ row.email !== '--' ? maskEmail(row.email) : '--' }}</template>
         <template #footer-left><span class="mr-2">Rows per page:</span><span class="rounded-4 bg-surface-gray-2 px-2 py-1 font-medium text-ink-gray-8">20</span></template>
       </DataTable>
       <div v-if="!full" class="flex items-center justify-end gap-3 border-t px-5 py-2">
         <span v-if="!canNext" class="text-sm text-ink-gray-5">Work your current {{ batch.length }} records first. NEXT unlocks when fewer than {{ LIMITS.POOL_BATCH }} remain.</span>
-        <Button variant="solid" theme="blue" label="NEXT" icon-right="lucide-arrow-right" :disabled="!canNext" :loading="drawing" @click="next" />
+        <Button variant="solid" label="NEXT" icon-right="lucide-arrow-right" :disabled="!canNext" :loading="drawing" @click="next" />
       </div>
     </template>
   </div>

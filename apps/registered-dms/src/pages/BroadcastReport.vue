@@ -72,7 +72,7 @@ const GROUPS = computed(() => [
 const WA_CLS = { Sent: 'bg-surface-gray-2 text-ink-gray-7', Delivered: 'bg-surface-blue-2 text-ink-blue-7', Read: 'bg-surface-green-2 text-ink-green-7', Failed: 'bg-surface-red-2 text-ink-red-7' }
 const EM_CLS = { Sent: 'bg-surface-gray-2 text-ink-gray-7', Delivered: 'bg-surface-blue-2 text-ink-blue-7', Opened: 'bg-surface-green-2 text-ink-green-7', Bounced: 'bg-surface-red-2 text-ink-red-7' }
 const columns = [
-  { key: 'name', label: 'Name', width: '220px' }, { key: 'owner', label: 'Client owner' },
+  { key: 'name', label: 'Name', width: '220px' }, { key: 'owner', label: 'Assigned to' },
   { key: 'wa', label: 'WhatsApp', width: '220px' }, { key: 'email', label: 'Email', width: '240px' }, { key: 'action', label: '' },
 ]
 const fixable = (x) => x.wa.some((m) => m.status === 'Failed' && m.failure === 'Not on WhatsApp') || x.email.some((m) => m.status === 'Bounced')

@@ -80,7 +80,7 @@ const stateText = (r) => (STATE[r.state]?.text || '').replace('{advisor}', r.tp?
             <div class="min-w-0 flex-1"><div class="truncate text-base text-ink-gray-8">{{ r.name }}</div><div class="text-sm text-ink-gray-5">{{ i === 0 && r.rel === 'Primary' ? 'Primary client' : r.rel }}</div></div>
             <div class="w-72">
               <div class="flex items-center gap-2">
-                <input :value="r.focus ? r.typed : maskId(r.value)" :placeholder="r.focus && r.value ? 'Type the new PAN / CID' : 'PAN / CID'" autocomplete="off" data-secret
+                <input :value="r.focus ? r.typed : maskId(r.value)" :placeholder="r.focus && r.value ? 'Type the new PAN or BA Code' : 'PAN or BA Code'" autocomplete="off" data-secret
                   @focus="r.saved = r.value; r.typed = ''; r.focus = true" @blur="r.focus = false"
                   @input="r.typed = $event.target.value.toUpperCase(); r.value = r.typed || r.saved; r.state = ''" class="w-full rounded-4 py-1 text-sm uppercase tabular" :class="['nomatch', 'invalid', 'other-advisor', 'other-family'].includes(r.state) ? 'border-outline-red-3' : 'border-outline-gray-2'" @keydown.enter="verify(r)" />
                 <Button size="sm" label="Verify" :loading="r.state === 'checking'" @click="verify(r)" />

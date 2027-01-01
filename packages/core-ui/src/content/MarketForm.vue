@@ -36,7 +36,7 @@ const tableMenu = (ti) => [
 ]
 const addMenu = [
   { label: 'Prices table (CMP, change, returns)', icon: 'lucide-chart-line', onClick: () => addTable('prices') },
-  { label: 'FII / DII table', icon: 'lucide-landmark', onClick: () => addTable('flows') },
+  { label: 'FII and DII table', icon: 'lucide-landmark', onClick: () => addTable('flows') },
   { label: 'Blank table', icon: 'lucide-table', onClick: () => addTable('blank') },
 ]
 
@@ -115,7 +115,7 @@ const hint = (t, r, c) => (c === t.columns[0] && r.was && num(r.was) != null ? r
       <!-- columns of this table -->
       <div v-if="colsOpen[ti]" class="mb-3 rounded-4 border bg-surface-base p-3" data-testid="market-columns-panel">
         <div class="mb-2 flex items-center gap-2 text-xs text-ink-gray-5">
-          <span>Heading of the name column</span><input v-model="t.firstLabel" :class="inp" class="!w-40" placeholder="e.g. Date (optional)" title="A table headed &quot;Date&quot; (like FII / DII) takes its rows from the automation" />
+          <span>Heading of the name column</span><input v-model="t.firstLabel" :class="inp" class="!w-40" placeholder="e.g. Date (optional)" title="A table headed &quot;Date&quot; (like FII and DII) takes its rows from the automation" />
         </div>
         <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_200px_minmax(0,1.4fr)_76px] gap-2 px-1 pb-1 text-xs text-ink-gray-5"><span>Column</span><span>Group heading</span><span>Kind</span><span>Worked out from</span><span /></div>
         <div v-for="(c, ci) in t.columns" :key="c.key" class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_200px_minmax(0,1.4fr)_76px] items-center gap-2 py-0.5">

@@ -13,7 +13,7 @@ export const LND_SWITCH = 'lnd_manage' // "Manage L&D content & Tracks" (B2B_08 
 // ---- content (B2B_08 §3; 28 Dec 2026: documents and links in the Document Repository, tests in Quiz)
 export const ITEM_AUDIENCES = ['Unregistered', 'Registered', 'Internal']
 export const CATEGORIES = ['Exam Prep', 'Product', 'Portal and Process', 'Regulation and Compliance', 'Sales Skills', 'Market'] // [TO CONFIRM] list
-export const LND_PRODUCTS = ['MF Equity/Hybrid', 'MF Debt', 'MF SIF', 'MF Gift City', 'FD', 'RBI Bond', 'Capital Gain Bond', 'NCD', 'AIF', 'PMS', 'Secondary Bond', 'Stocks', 'General Ins.', 'Health Ins.', 'Life Ins.'] // last 7: product owner 29 Dec 2026
+export const LND_PRODUCTS = ['MF Equity and Hybrid', 'MF Debt', 'MF SIF', 'MF Gift City', 'FD', 'RBI Bond', 'Capital Gain Bond', 'NCD', 'AIF', 'PMS', 'Secondary Bond', 'Stocks', 'General Ins.', 'Health Ins.', 'Life Ins.'] // last 7: product owner 29 Dec 2026
 export const LND_LANGUAGES = ['English', 'Hindi', 'Marathi', 'Gujarati', 'Bengali', 'Tamil', 'Telugu', 'Kannada', 'Punjabi', 'Urdu', 'Odia']
 export const DEFAULT_ATTEMPTS = 3 // [TO CONFIRM]
 export const LINK_CHECK_DAYS = 7 // B2B_08 §3.9

@@ -177,7 +177,8 @@ The two websites share **no runtime data**: no store, no database and no API. Ev
 │   ├── tp-sim/                # Transaction Platform simulator + console (port 4103)
 │   ├── bridge/                # the only link between the websites (port 4104) + contract/
 │   ├── content/               # Content Hub (port 4105): seed.mjs + seed-files/
-│   └── meet-sim/              # Zoom / Google Meet simulator + console (port 4106)
+│   ├── meet-sim/              # Zoom / Google Meet simulator + console (port 4106)
+│   └── limits/                # hourly check of the 90-day and 730-day limits, task expiry and the Inactive BA Queue (no port)
 ├── scripts/                   # dev-all, reset-all, service start/stop, market feed, content seed, demo data
 ├── qa/                        # Playwright QA suites (npm run qa:all); screenshots go to qa/shots/ (not committed)
 ├── pages/                     # GitHub Pages build: both websites with their services in the browser
@@ -257,7 +258,7 @@ Settings are read from `.env.example` first and then from `.env`, if it exists. 
 
 ## How to Run
 
-Start all six services and both websites with one command:
+Start all services and both websites with one command:
 
 ```bash
 npm run dev:all
@@ -278,7 +279,7 @@ On Windows, the firewall asks once per port whether to allow network access. Cho
 | `npm run dev:all` | Start every service and both websites |
 | `npm run build:all` | Production build of both websites (`apps/*/dist`) |
 | `npm run reset:all` | Return both websites, the bridge, the simulator and the Content Hub to their seed data (the audit log is archived, never edited). **This erases all current data.** |
-| `npm run stop:<service>` / `npm run start:<service>` | Stop or start one service: `u-api`, `r-api`, `tp-sim`, `bridge`, `content`, `meet-sim` (for example, to demo "bridge down") |
+| `npm run stop:<service>` / `npm run start:<service>` | Stop or start one service: `u-api`, `r-api`, `tp-sim`, `bridge`, `content`, `meet-sim`, `limits` (for example, to demo "bridge down") |
 | `npm run market:feed -- <file.xlsx \| file.json>` | Publish a Market Update through the automation feed |
 | `npm run qa:all -- dashboard` | Dashboard tests DB-01…DB-14 on both websites (on the private QA copy). DB-12 runs on a throwaway copy: `node qa/dashboard-handover.mjs <served pages-dist URL>` |
 | `npm run build:pages` | Build the GitHub Pages demo into `pages-dist/`: both websites, with the six services running inside the visitor's browser and this PC's current demo data as the starting data (`pages/`) |
@@ -299,7 +300,7 @@ The demo runs on **GitHub Pages**, with no server:
 
 Sign in with any demo MHF ID from the login screen (see [Demo Users](#demo-users)); any password works.
 
-How it works: GitHub Pages can only serve files, so the six back-end services (u-api, r-api, tp-sim, content, bridge, meet-sim) run **inside the visitor's browser** in a service worker (`pages/sw.js`), using the same service code as on a PC. Both websites share that worker, so the bridge works between them when they are open in two tabs of the same browser. The data starts from the published demo data, and each visitor's changes stay in their own browser.
+How it works: GitHub Pages can only serve files, so the six back-end services (u-api, r-api, tp-sim, content, bridge, meet-sim) run **inside the visitor's browser** in a service worker (`pages/sw.js`), using the same service code as on a PC. Both websites share that worker, so the bridge works between them when they are open in two tabs of the same browser. The hourly `limits` check does not run there: the limits are applied when a website is opened. The data starts from the published demo data, and each visitor's changes stay in their own browser.
 
 To update the demo: run `npm run build:pages` (it takes this PC's current demo data as the starting data) and publish `pages-dist/` on the `gh-pages` branch.
 

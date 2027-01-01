@@ -1,4 +1,4 @@
-﻿// Plain in-memory stand-in for the apps' Pinia store (src/stores/db.js), used ONLY by the seed generator.
+﻿// Plain in-memory stand-in for the apps' Pinia store (src/stores/db.js), used by the seed generator and by the time-limit checks (services/limits).
 // The real services (src/services/*.js) call useDb() and run unchanged; this gives them the same fields, getters
 // and actions without Vue reactivity (which would make a 30,000-call replay very slow). Keep it in step with db.js.
 let S = null
@@ -18,7 +18,7 @@ export function setState(state) {
   def('userById', (id) => lookup('users', S.users, id))
   def('clientById', (id) => lookup('clients', S.clients, id))
   def('nextId', (prefix) => { S.seq++; return `${prefix}-${S.seq}` })
-  def('newClientId', () => { S.seq++; return `CRM-LEAD-2026-${String(S.seq).padStart(5, '0')}` })
+  def('newClientId', () => { S.seq++; return `PBA${100000 + (S.seq)}` })
   def('persist', () => {})
   def('addActivity', (clientId, type, text, extra = {}) => {
     S.activities.push({ id: S.nextId('A'), clientId, at: globalThis.__simNow(), actor: S.sessionUserId, type, text, ...extra })

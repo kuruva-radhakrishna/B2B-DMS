@@ -73,7 +73,7 @@ await iA.keyboard.press('Escape')
 // B2B has no group members (29 Dec 2026): a record is one BA, so only that BA must be on the platform.
 // retired 29 Dec 2026: onPlatform / wizard PANs for the former members Anubhav and Shashank Kumar
 await onPlatform('Himanshu Kumar', 'ABKPK1234F', '7862171615', 'PF-30014')
-await wizard(pp, 'CRM-LEAD-2026-00014', { pick: true })
+await wizard(pp, 'PBA100014', { pick: true })
 await pp.getByRole('button', { name: 'Register as BA', exact: true }).click(); await pp.waitForTimeout(1500)
 const e17 = await pp.locator('[data-testid=wizard-error]').innerText().catch(() => '')
 check(results, 'TS-17', /Resolve the pending approval request/.test(e17), e17)
@@ -83,34 +83,34 @@ await pp.keyboard.press('Escape'); await pp.waitForTimeout(300)
 // B2B: the record is one BA; while that BA is not verified on the platform (a wrong PAN here) Register stays blocked
 // retired 29 Dec 2026: "two verified members of four block it" and registering Priya / Anil Kumar (former members)
 const before = await pState()
-await wizard(pp, 'CRM-LEAD-2026-00021', { pans: { 'Ramesh Kumar': 'ZZZPZ9999Z' } })
+await wizard(pp, 'PBA100021', { pans: { 'Ramesh Kumar': 'ZZZPZ9999Z' } })
 const rowCount = await pp.locator('[data-testid=wizard-rows] [data-person]').count()
 const states = await pp.locator('[data-testid=row-state]').allInnerTexts()
 const blocked = await pp.getByRole('button', { name: 'Register as BA', exact: true }).isDisabled()
 const whyBlocked = await pp.locator('[data-testid=wizard-error]').innerText().catch(() => '')
 await shot(pp, 'TS01_step1')
 await pp.keyboard.press('Escape'); await pp.waitForTimeout(300)
-await wizard(pp, 'CRM-LEAD-2026-00021')
+await wizard(pp, 'PBA100021')
 await shot(pp, 'TS01_step2')
 await pp.getByRole('button', { name: 'Register as BA', exact: true }).click(); await pp.waitForTimeout(2500)
 await call(iA, 'inbox', 'processInbox')
-const iGroup = await waitFor(async () => (await iState()).clients.find((c) => c.id === 'BA060001'))
+const iGroup = await waitFor(async () => (await iState()).clients.find((c) => c.id === 'BA60001'))
 await call(pp, 'handover', 'processOutbox')
-const p1 = await waitFor(async () => { const s = await pState(); const c = s.clients.find((x) => x.id === 'CRM-LEAD-2026-00021'); return c.stage === 'Registered' ? s : null })
-const rc = p1?.clients.find((x) => x.id === 'CRM-LEAD-2026-00021')
+const p1 = await waitFor(async () => { const s = await pState(); const c = s.clients.find((x) => x.id === 'PBA100021'); return c.stage === 'Registered' ? s : null })
+const rc = p1?.clients.find((x) => x.id === 'PBA100021')
 check(results, 'TS-01', rowCount === 1 && states.join('|') === 'No match found' && blocked && /must be verified/.test(whyBlocked) && iGroup?.members.length === 1 && iGroup?.assignedTo === 'u_is1' && rc?.stage === 'Registered' && rc.registeredBy === 'u_is1' && rc.assignedTo === 'u_is1' && rc.registeredFromStage === 'Lead' && !!rc.registeredAt && !!rc.registeredHandoverId && rc.members.length === 1 && rc.members[0].investor && before.activities.filter((a) => a.clientId === rc.id).every((a) => p1.activities.some((b) => b.id === a.id)),
   `${rowCount} row(s); wrong PAN: ${states.join(', ')}, blocked ${blocked}; Registered B2B ${iGroup?.id} with ${iGroup?.members.length} under ${iGroup?.assignedTo}; Prospect B2B ${rc?.id} = ${rc?.stage}, registered by ${rc?.registeredBy} from ${rc?.registeredFromStage}, history kept`)
 // TS-02: the Registered marker shows names only, and nobody on it is reachable
-await go(pp, P, '/record/CRM-LEAD-2026-00021', 1500)
+await go(pp, P, '/record/PBA100021', 1500)
 const masked = await pp.locator('[data-testid=masked-mobile]').innerText().catch(() => '')
-const book = await pp.evaluate(() => { const db = window.__qa.db; const c = db.clientById('CRM-LEAD-2026-00021'); const calls = window.__qa.s['./services/calls.js']; return { book: calls.phoneBook(c).map((b) => b.name), wa: calls.waNumbers(c).map((x) => x.name) } })
+const book = await pp.evaluate(() => { const db = window.__qa.db; const c = db.clientById('PBA100021'); const calls = window.__qa.s['./services/calls.js']; return { book: calls.phoneBook(c).map((b) => b.name), wa: calls.waNumbers(c).map((x) => x.name) } })
 const inv = rc.members.filter((m) => m.investor)
 check(results, 'TS-02', masked === '••••' && inv.every((m) => !m.contacts.length && !m.emails.length && !m.pan) && !book.book.includes('Ramesh Kumar') && !book.wa.includes('Ramesh Kumar'),
   `side panel mobile "${masked}"; phone book: ${book.book.join(', ')}; WhatsApp: ${book.wa.join(', ')}; investor data left: ${JSON.stringify(inv.map((m) => Object.keys(m).filter((k) => !['key', 'first_name', 'middle_name', 'last_name', 'relationship', 'investor', 'contacts', 'emails', 'addresses', 'product', 'extra'].includes(k))))}`)
 // TS-03
 await go(pA, P, '/investor-family', 1500)
 const heads = await pA.locator('thead').innerText()
-const releaseErr = await callErr(pA, 'lifecycle', 'releaseToPool', await pA.evaluate(() => window.__qa.db.clientById('CRM-LEAD-2026-00021')))
+const releaseErr = await callErr(pA, 'lifecycle', 'releaseToPool', await pA.evaluate(() => window.__qa.db.clientById('PBA100021')))
 check(results, 'TS-03', !/Rem\. Days|Remaining/.test(heads) && /Registered On/.test(heads) && /Registered By/.test(heads) /* B2B: Registered BAs list */ && P_PL(p1, 'u_is1') === P_PL(before, 'u_is1') - 1 && /never goes to the Pool/.test(releaseErr || '') /* Admin may junk an Investor Family (product owner, 13 Nov 2026), so rows can be selected */,
   `Registered BAs columns: ${heads.replace(/\s+/g, ' ')}; 1500 count ${P_PL(before, 'u_is1')} -> ${P_PL(p1, 'u_is1')}; release: ${releaseErr}`)
 // TS-05: contract fields only + hash logged
@@ -126,8 +126,8 @@ check(results, 'TS-05', !!f1?.hash && (contract.neverSent || []).some((x) => /Im
 await api(BR, 'POST', '/handover/HND-20261112-9999/ack', { status: 'Rejected', reasonCode: 'QA_PROBE', at: new Date().toISOString() }, { 'x-api-key': env.I_API_KEY, 'x-actor': 'QA script' })
 // TS-06
 const is = await iState()
-const acts = is.activities.filter((a) => a.clientId === 'BA060001')
-const hist = ['calls', 'notes', 'events', 'wa', 'emails'].map((k) => is[k].filter((x) => x.clientId === 'BA060001').length)
+const acts = is.activities.filter((a) => a.clientId === 'BA60001')
+const hist = ['calls', 'notes', 'events', 'wa', 'emails'].map((k) => is[k].filter((x) => x.clientId === 'BA60001').length)
 check(results, 'TS-06', acts.length === 1 && /Received from Prospect B2B/.test(acts[0].text) && hist.every((n) => n === 0) && !(iGroup.documents || []).length, `Activity: ${acts.map((a) => a.text).join(' | ')}; calls/notes/events/WhatsApp/emails: ${hist.join('/')}`)
 
 // B2B: no family concept. TS-04 (a member registering later) and TS-07..TS-11 (the family following its investor in
@@ -160,10 +160,10 @@ check(results, 'TS-13', /belongs to an existing client/.test(e13 || '') && /belo
 // give him a number only Registered B2B holds (Deepak Shah's; a BA is one person), put him in John's batch, then
 // John opens his Pool
 await go(pp, P, '/pool', 1500)
-await pp.evaluate(async () => { await window.__qa.reload(); const c = window.__qa.db.clientById('CRM-LEAD-2026-00025'); c.members[0].contacts[0].mobile = '9876505001'; c.batchOf = window.__qa.db.sessionUserId; c.f3CheckedAt = null; await window.__qa.flush() })
+await pp.evaluate(async () => { await window.__qa.reload(); const c = window.__qa.db.clientById('PBA100025'); c.members[0].contacts[0].mobile = '9876505001'; c.batchOf = window.__qa.db.sessionUserId; c.f3CheckedAt = null; await window.__qa.flush() })
 await go(pp, P, '/prospects', 500); await go(pp, P, '/pool', 3000)
 const s14 = await pState()
-const vinod = s14.clients.find((c) => c.id === 'CRM-LEAD-2026-00025')
+const vinod = s14.clients.find((c) => c.id === 'PBA100025')
 // B2B: a Registered marker keeps no numbers, so the numbers to keep out of batches are Vinod's (Meera Shah's, known only to F3)
 const famNums = new Set(vinod.members.flatMap((m) => (m.contacts || []).map((x) => x.mobile)))
 const batches = s14.clients.filter((c) => c.stage === 'Pool' && c.batchOf)
@@ -172,32 +172,32 @@ check(results, 'TS-14', !!vinod.poolHold && !vinod.batchOf && !batches.some((c) 
 // ---------------- TS-15 bridge down at Confirm (also DECISION-21 self-registration) ----------------
 await api(TPS, 'POST', '/console/register', { name: 'Arjun Reddy', pan: 'ARJPR5555R', mobile: '9876504001', platformFamilyId: 'PF-30040', advisorMhfId: null, selfRegistered: true })
 await call(pp, 'jobs', 'pullRegistrations')
-const sr = await waitFor(async () => (await pState()).clients.find((c) => c.id === 'CRM-LEAD-2026-00024').selfRegistration, 15000)
+const sr = await waitFor(async () => (await pState()).clients.find((c) => c.id === 'PBA100024').selfRegistration, 15000)
 service('stop', 'bridge')
 await pp.evaluate(() => window.__qa.reload())
-await go(pp, P, '/record/CRM-LEAD-2026-00024?selfreg=p', 2500)
+await go(pp, P, '/record/PBA100024?selfreg=p', 2500)
 const pre = await pp.locator('[data-testid=row-state]').allInnerTexts()
 await confirmWizard(pp)
 await call(pp, 'handover', 'processOutbox')
-const pend = (await pState()).handovers.find((h) => h.clientId === 'CRM-LEAD-2026-00024')
+const pend = (await pState()).handovers.find((h) => h.clientId === 'PBA100024')
 // a one-person family is now "Fully converted": it stays in Prospect DMS, read-only (product owner, 13 Nov 2026)
-await go(pA, P, '/record/CRM-LEAD-2026-00024', 800); await pA.reload(); await pA.waitForTimeout(2000) // a fresh load opens the record whatever list was open before
+await go(pA, P, '/record/PBA100024', 800); await pA.reload(); await pA.waitForTimeout(2000) // a fresh load opens the record whatever list was open before
 const chip15 = await pA.locator('[data-testid=handover-pending]').waitFor({ timeout: 10000 }).then(() => 1).catch(() => 0) // the reloaded page may take a moment under load
 await shot(pA, 'TS15_pending')
 service('start', 'bridge'); await sleep(1500)
 await call(pp, 'handover', 'processOutbox'); await call(pp, 'handover', 'processOutbox') // duplicate send attempts
 await call(iA, 'inbox', 'processInbox')
 await call(pp, 'handover', 'processOutbox')
-const d15 = await waitFor(async () => { const s = await pState(); const h = s.handovers.find((x) => x.clientId === 'CRM-LEAD-2026-00024'); return h?.status === 'Delivered' ? h : null })
+const d15 = await waitFor(async () => { const s = await pState(); const h = s.handovers.find((x) => x.clientId === 'PBA100024'); return h?.status === 'Delivered' ? h : null })
 const arjunCount = (await iState()).clients.filter((c) => c.members.some((m) => m.pan === 'ARJPR5555R')).length
 check(results, 'TS-15', !!sr && pre.includes('Verified ✓') && pend?.status === 'Pending' && /not reachable/.test(pend?.lastError || '') && chip15 === 1 && !!d15 && arjunCount === 1, `chip while down: ${chip15}; self-registration flagged: ${!!sr} (wizard opened verified: ${pre.join(', ')}); while down: ${pend?.status} – ${pend?.lastError}; after restart: ${d15?.status}; Arjun in Investor DMS ${arjunCount} time(s)`)
 
 // ---------------- TS-16 duplicate PAN ----------------
-await wizard(pp, 'CRM-LEAD-2026-00026', { pick: true })
+await wizard(pp, 'PBA100026', { pick: true })
 await confirmWizard(pp)
 await call(iA, 'inbox', 'processInbox')
 await call(pp, 'handover', 'processOutbox')
-const f16 = await waitFor(async () => { const h = (await pState()).handovers.find((x) => x.clientId === 'CRM-LEAD-2026-00026'); return h?.status === 'Failed' ? h : null })
+const f16 = await waitFor(async () => { const h = (await pState()).handovers.find((x) => x.clientId === 'PBA100026'); return h?.status === 'Failed' ? h : null })
 const exc16 = (await iState()).exceptions.find((e) => e.type === 'Duplicate investor')
 await pA.reload(); await pA.waitForTimeout(1500)
 await call(pA, 'handover', 'retryHandover', f16?.id)
@@ -207,14 +207,14 @@ await call(pA, 'handover', 'processOutbox')
 await waitFor(async () => (await pState()).handovers.find((x) => x.id === f16?.id)?.status === 'Failed')
 await pA.reload(); await pA.waitForTimeout(1500)
 await call(pA, 'handover', 'revertHandover', f16?.id)
-const v16 = (await pState()).clients.find((c) => c.id === 'CRM-LEAD-2026-00026')
+const v16 = (await pState()).clients.find((c) => c.id === 'PBA100026')
 check(results, 'TS-16', f16?.reasonCode === 'DUPLICATE_INVESTOR' && !!exc16 && !!r16 && v16.stage === 'Prospect' && !v16.members.some((m) => m.investor), `rejected: ${f16?.reasonCode}; Admin exception: ${exc16?.type}; retry delivered again (attempt 2): ${!!r16}; after revert: ${v16.stage}`)
 
 // ---------------- TS-18 busy blocks ----------------
 const t0 = new Date(); t0.setDate(t0.getDate() + 2); t0.setHours(11, 0, 0, 0)
 await iA.reload(); await iA.waitForTimeout(1500)
 const iIS = await openAs(browser, I, 'MHF500007', problems, 'I-Anubhav')
-await call(iIS, 'work', 'createEvent', { type: 'In-Person Meeting', title: 'QA secret portfolio review', allDay: false, start: t0.getTime(), end: t0.getTime() + 3600000, clientId: 'BA060902', clientNames: ['Lakshmi Iyer'], attendees: ['u_is1'] })
+await call(iIS, 'work', 'createEvent', { type: 'In-Person Meeting', title: 'QA secret portfolio review', allDay: false, start: t0.getTime(), end: t0.getTime() + 3600000, clientId: 'BA60902', clientNames: ['Lakshmi Iyer'], attendees: ['u_is1'] })
 await call(iIS, 'busy', 'publishBusy', true)
 const blocks = await call(pp, 'busy', 'loadOtherBusy', 'u_is1')
 await go(pp, P, '/calendar', 1500)

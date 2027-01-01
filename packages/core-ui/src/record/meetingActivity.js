@@ -16,7 +16,7 @@ export const STATUS = {
   live: { text: 'In meeting now', tone: 'live' },
   progress: { text: 'Meet in progress', tone: 'amber' },
   attended: { text: 'Attended', tone: 'green' },
-  missed: { text: 'Missed / No-show', tone: 'red' },
+  missed: { text: 'No-show', tone: 'red' },
   cancelled: { text: 'Cancelled', tone: 'gray' },
   unknown: { text: 'Not known yet', tone: 'amber' },
   held: { text: 'Done · not tracked', tone: 'gray' },

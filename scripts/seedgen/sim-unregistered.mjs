@@ -144,8 +144,8 @@ function newClient(stage, o = {}) {
   const female = chance(0.2)
   const first = pick(female ? FIRST_F : FIRST_M); const last = pick(LAST)
   const members = [person(first, last, 'Primary', 'p', entity, true, !o.full)]
-  if (o.full && chance(0.15)) { const n = int(1, 2); for (let i = 0; i < n; i++) { const mm = person(pick(chance(0.3) ? FIRST_F : FIRST_M), last, pick(REL), 'm' + (i + 1), entity, false); mm.clientId = `CRM-LEAD-2026-${++memSeq}`; members.push(mm) } }
-  const id = `CRM-LEAD-2026-${String(recSeq).padStart(5, '0')}`
+  if (o.full && chance(0.15)) { const n = int(1, 2); for (let i = 0; i < n; i++) { const mm = person(pick(chance(0.3) ? FIRST_F : FIRST_M), last, pick(REL), 'm' + (i + 1), entity, false); mm.clientId = `PBA${100000 + ++memSeq}`; members.push(mm) } }
+  const id = `PBA${100000 + (recSeq)}`
   members[0].clientId = id
   const c = {
     id, familyId: famId(famSeq), stage, members,

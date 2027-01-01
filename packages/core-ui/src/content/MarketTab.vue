@@ -93,7 +93,7 @@ const jump = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'sm
                 :data-testid="`market-view-${v}`" @click="view = v"><span :class="i" class="size-3.5" />{{ l }}</button>
             </div>
             <div class="dms-scroll flex min-w-0 flex-1 gap-1 overflow-x-auto">
-              <button v-for="c in chips" :key="c.id" type="button" class="shrink-0 rounded-full border px-2.5 py-0.5 text-xs text-ink-gray-7 hover:bg-surface-gray-2" @click="jump(c.id)">{{ c.name.length > 28 ? 'FII / DII' : c.name }}</button>
+              <button v-for="c in chips" :key="c.id" type="button" class="shrink-0 rounded-full border px-2.5 py-0.5 text-xs text-ink-gray-7 hover:bg-surface-gray-2" @click="jump(c.id)">{{ c.name.length > 28 ? 'FII and DII' : c.name }}</button>
             </div>
             <TextInput v-model="find" class="w-48" placeholder="Find, e.g. Nifty Bank" data-testid="market-find">
               <template #prefix><span class="lucide-search size-4 text-ink-gray-5" /></template>

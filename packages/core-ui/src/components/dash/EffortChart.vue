@@ -192,7 +192,7 @@ const tip = computed(() => (hover.value ? { left: Math.min(width.value - 210, Ma
       <!-- Teams: each team's figures, and how its people spread over the bands (why it sits where it does) -->
       <div v-else class="min-w-0">
         <div class="overflow-hidden rounded-8 border">
-          <div class="grid grid-cols-[1fr_auto_auto] gap-x-3 bg-surface-gray-1 px-2.5 py-1.5 text-[11px] text-ink-gray-5"><span>Team</span><span class="text-right">Calls / day</span><span class="w-16 text-right">{{ Y.label.replace(' a day', '') }}</span></div>
+          <div class="grid grid-cols-[1fr_auto_auto] gap-x-3 bg-surface-gray-1 px-2.5 py-1.5 text-[11px] text-ink-gray-5"><span>Team</span><span class="text-right">Calls a day</span><span class="w-16 text-right">{{ Y.label.replace(' a day', '') }}</span></div>
           <button v-for="t in teamRows" :key="t.key" type="button" class="block w-full border-t px-2.5 py-2 text-left hover:bg-surface-gray-1" :title="`Open the people of ${t.label}`" :data-testid="`dash-effort-teamrow-${t.key}`" @click="openTeam(t.key)" @mouseenter="hover = t" @mouseleave="hover = null">
             <span class="grid grid-cols-[1fr_auto_auto] items-center gap-x-3 text-sm">
               <span class="flex min-w-0 items-center gap-1.5"><span class="size-2 shrink-0 rounded-full" :style="{ background: colorOf(t) }" /><b class="truncate font-medium text-ink-gray-9">{{ t.label }}</b><span class="text-xs text-ink-gray-5">{{ t.size }} RM</span></span>

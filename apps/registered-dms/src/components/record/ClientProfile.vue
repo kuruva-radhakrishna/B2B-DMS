@@ -60,9 +60,9 @@ const states = computed(() => { const max = Math.max(1, ...p.value.states.map((s
 const mix = computed(() => {
   const P = p.value; const s = props.investStyle
   return [
-    ...(s ? [{ key: 'invest', title: 'How they invest', rule: 'By the way they have bought: SIP and lumpsum, SIP only, lumpsum / fixed income only, or no purchase in the platform’s history.', rows: [['SIP + lumpsum', s.both], ['SIP only', s.sipOnly], ['Lumpsum only', s.lumpsumOnly], ['No purchase', s.none]].map(([label, count]) => ({ label, count: count || 0 })) }] : []),
+    ...(s ? [{ key: 'invest', title: 'How they invest', rule: 'By the way they have bought: SIP and lumpsum, SIP only, lumpsum or fixed income only, or no purchase in the platform’s history.', rows: [['SIP + lumpsum', s.both], ['SIP only', s.sipOnly], ['Lumpsum only', s.lumpsumOnly], ['No purchase', s.none]].map(([label, count]) => ({ label, count: count || 0 })) }] : []),
     { key: 'risk', title: 'Risk profile', rule: 'The risk profile recorded for each client; “Not assessed” has none yet.', rows: P.risk, colors: ['var(--viz-3)', 'var(--viz-1)', 'var(--viz-8)', 'var(--viz-grid)'] },
-    { key: 'residency', title: 'Residency', rule: 'Resident Indians, NRIs and OCI card holders / foreign nationals, from KYC.', rows: P.residency },
+    { key: 'residency', title: 'Residency', rule: 'Resident Indians, NRIs and OCI card holders and foreign nationals, from KYC.', rows: P.residency },
     { key: 'holder', title: 'Holding type', rule: 'Alone, jointly, as an HUF, or as a company, firm or trust.', rows: P.holder },
     { key: 'occupation', title: 'Occupation', rule: 'People only: individuals and joint holders (by the first holder).', rows: P.occupation },
     { key: 'gender', title: 'Gender', rule: 'People only: individuals and joint holders (by the first holder).', rows: P.gender, colors: ['var(--viz-1)', 'var(--viz-5)'] },

@@ -51,9 +51,9 @@ const columns = computed(() => [
   { key: 'cid', label: 'Client ID' }, { key: 'clientName', label: 'Client Name' },
   { key: 'number', label: 'Client Number' }, { key: 'stage', label: 'Client Stage' }, { key: 'direction', label: 'Call Type' }, { key: 'status', label: 'Status' },
   { key: 'subStatus', label: 'Sub Status' }, { key: 'duration', label: 'Call Duration' }, { key: 'at', label: 'Call Date and Time' },
-  ...(isSupervisor() ? [{ key: 'madeBy', label: 'Assigned To' }] : []),
+  ...(isSupervisor() ? [{ key: 'madeBy', label: 'Assigned to' }] : []),
 ])
-const filterFields = computed(() => [{ key: 'clientName', label: 'Client Name' }, { key: 'subStatus', label: 'Sub Status' }, { key: 'duration', label: 'Call Duration (seconds)' }, ...(isSupervisor() ? [{ key: 'madeByName', label: 'Assigned To' }] : [])])
+const filterFields = computed(() => [{ key: 'clientName', label: 'Client Name' }, { key: 'subStatus', label: 'Sub Status' }, { key: 'duration', label: 'Call Duration (seconds)' }, ...(isSupervisor() ? [{ key: 'madeByName', label: 'Assigned to' }] : [])])
 const sortFields = [{ key: 'at', label: 'Call Date and Time' }, { key: 'duration', label: 'Call Duration' }, { key: 'clientName', label: 'Client Name' }]
 const details = ref({ open: false, call: null }) // row click opens Call Details (same pop-up as the record's Calls tab)
 </script>

@@ -86,10 +86,10 @@ const quick = computed(() => (view.value === 'meetings'
   : [{ key: 'type', label: 'Event Type', options: EVENT_TYPES.filter((t) => t.value !== 'Bulk Meet').map((t) => t.value) }, WHEN]))
 const columns = computed(() => (view.value === 'meetings'
   ? [{ key: 'client', label: 'Client' }, { key: 'typeLabel', label: 'Event Type' }, { key: 'title', label: 'Title' }, { key: 'start', label: 'Date & Time' }, { key: 'status', label: 'Status' },
-    ...(isSupervisor() ? [{ key: 'assignedTo', label: 'Assigned To' }] : [])]
+    ...(isSupervisor() ? [{ key: 'assignedTo', label: 'Assigned to' }] : [])]
   : [{ key: 'clientId', label: 'BA Code' }, ...(isSupervisor() ? [{ key: 'dataCode', label: 'Book Code' }] : []), { key: 'clientName', label: 'BA Name' }, { key: 'stage', label: 'Client Stage' }, { key: 'typeLabel', label: 'Event Type' }, { key: 'title', label: 'Title' }, { key: 'start', label: 'Date & Time' },
     { key: 'attendees', label: 'Attendees' }, { key: 'createdBy', label: 'Created By' }, { key: 'createdAt', label: 'Created Date' }, // as before Meetings V3 (9 Dec 2026)
-    ...(isSupervisor() ? [{ key: 'assignedTo', label: 'Assigned To' }] : [])])) // the recording is inside the event (and in the Meetings view), not here
+    ...(isSupervisor() ? [{ key: 'assignedTo', label: 'Assigned to' }] : [])])) // the recording is inside the event (and in the Meetings view), not here
 const filterFields = computed(() => [{ key: 'clientName', label: 'BA Name' }, { key: 'type', label: 'Event Type' }, ...(view.value === 'meetings' ? [{ key: 'status', label: 'Status' }] : []), { key: 'title', label: 'Title' }, { key: 'stage', label: 'Client Stage' }, { key: 'createdByName', label: 'Created By' }])
 const sortFields = [{ key: 'start', label: 'Date & Time' }, { key: 'createdAt', label: 'Created Date' }, { key: 'clientName', label: 'BA Name' }]
 const STATUS_TONE = { Done: 'bg-surface-green-1 text-ink-green-7', "Client didn't join": 'bg-surface-amber-1 text-ink-amber-8', Cancelled: 'bg-surface-red-1 text-ink-red-7' }
@@ -127,7 +127,7 @@ watch(() => route.query.event, (id) => {
     <BulkMeetList v-if="view === 'bulk'" />
     <template v-else>
     <ListToolbar v-model:search="L.search.value" v-model:quick-values="L.quickValues.value" v-model:advanced="L.advanced.value" v-model:sort="L.sort.value"
-      placeholder="BA Code / Name" :quick="quick" :filter-fields="filterFields" :sort-fields="sortFields" @refresh="L.refresh" />
+      placeholder="BA Code or Name" :quick="quick" :filter-fields="filterFields" :sort-fields="sortFields" @refresh="L.refresh" />
     <SilentFilterBar v-if="L.silentIds.value" :count="L.rows.value.length" @clear="L.clearSilent" />
     <!-- phone: cards with the same action on the right -->
     <ul class="divide-y divide-outline-gray-1 sm:hidden" data-testid="events-cards">

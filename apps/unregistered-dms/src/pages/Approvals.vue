@@ -35,7 +35,7 @@ const source = () => {
 const L = useList(source, { searchKeys: ['record', 'requestedByName', 'approverName'], defaultSort: { key: 'requestedOn', dir: 'desc' } })
 const quick = [
   { key: 'status', label: 'Status', options: ['Pending', 'Approved', 'Rejected', 'Cancelled'] },
-  { key: 'category', label: 'Category', options: ['Name', 'Mobile', 'Email', 'Delete Mobile/Email', 'New Prospect'] },
+  { key: 'category', label: 'Category', options: ['Name', 'Mobile', 'Email', 'Delete Mobile or Email', 'New Prospect'] },
   { key: 'level', label: 'Waiting with', options: ['TL', 'VP', 'President', 'Admin'] },
 ]
 const columns = [
@@ -57,7 +57,7 @@ const empty = computed(() => (L.silentIds.value ? 'No approval request matches' 
   <div class="flex h-full flex-col">
     <PageHeader :crumbs="[{ label: 'Approvals', to: '/approvals' }, { label: 'List', chevron: true }]" />
     <ListToolbar v-model:search="L.search.value" v-model:quick-values="L.quickValues.value" v-model:advanced="L.advanced.value" v-model:sort="L.sort.value"
-      placeholder="Record / name" :quick="quick" :filter-fields="fields" :sort-fields="fields" @refresh="L.refresh" />
+      placeholder="Record or name" :quick="quick" :filter-fields="fields" :sort-fields="fields" @refresh="L.refresh" />
     <SilentFilterBar v-if="L.silentIds.value" :count="L.rows.value.length" @clear="L.clearSilent" />
     <DataTable v-model:selection="selection" :columns="columns" :rows="L.rows.value" :loading="L.loading.value" :empty-text="empty" empty-hint="Requests appear here when someone asks for a change that needs approval." @row-click="open">
       <template #cell-record="{ row }"><span class="font-medium text-ink-gray-9">{{ row.record }}</span></template>

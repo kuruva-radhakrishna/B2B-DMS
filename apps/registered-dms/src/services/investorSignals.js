@@ -56,7 +56,7 @@ export function signalQuick(rows, inrShort, { advisors = true } = {}) {
   const maxAum = rows.reduce((m, r) => Math.max(m, r.aum || 0), 0)
   return [
     { key: 'aum', label: 'AUM', range: { min: 0, max: maxAum, step: 1000, format: (n) => (n ? inrShort(n) : '₹0') } },
-    { key: 'gain', label: 'Gain / Loss', multiple: true, options: GAIN },
+    { key: 'gain', label: 'Gain or Loss', multiple: true, options: GAIN },
     { key: 'yearsSinceInv', label: 'Last Transaction', multiple: true, options: LAST_INV_AGE },
     { key: 'lastInvProduct', label: 'Last Product', multiple: true, options: [...new Set(rows.map((r) => r.lastInvProduct).filter(Boolean))].sort() },
     ...(advisors ? [{ key: 'advisorsTried', label: 'Past RM', multiple: true, options: ADVISORS_TRIED }] : []),

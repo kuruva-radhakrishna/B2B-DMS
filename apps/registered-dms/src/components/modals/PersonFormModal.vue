@@ -40,7 +40,7 @@ watch(open, (v) => {
     f.value = { ...JSON.parse(JSON.stringify(src)), assignedTo: props.request.payload.client?.assignedTo }
     refId.value = src.referredBy?.clientId || ''
   } else f.value = blank()
-})
+}, { immediate: true }) // a request opened for the first time mounts this form already open (31 Dec 2026: it was empty until the second opening)
 const reviewing = computed(() => !!props.request)
 const canDecide = computed(() => props.request && props.request.status === 'Pending' && isMyTurn(props.request))
 // VP and President create Prospects for their own (personal) book only (product owner, 06 Nov 2026)
@@ -71,7 +71,7 @@ function validate() {
   if (mobiles.some((c) => !/^\d{10}$/.test(c.mobile))) e.contacts = 'Mobile numbers must be 10 digits.'
   if (v.emails.some((x) => x.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x.email))) e.emails = 'Enter a valid email address.'
   if (v.addresses.some((a) => a.pin && !/^\d{6}$/.test(a.pin))) e.addresses = 'PIN must be 6 digits.'
-  if (props.mode === 'prospect' && !v.assignedTo) e.assignedTo = 'Assigned To is mandatory.'
+  if (props.mode === 'prospect' && !v.assignedTo) e.assignedTo = 'Assigned to is mandatory.'
   if (refId.value.trim()) { const p = referenceProblem(props.mode === 'member' ? db.clientById(props.clientId) : null, refId.value); if (p) e.referredBy = p }
   errors.value = e
   return !Object.keys(e).length
@@ -91,7 +91,7 @@ function send() {
   try {
     if (props.mode === 'prospect') {
       assertRoom(f.value.assignedTo) // 1500 checked at submission (D02 §4.11)
-      const id = `CRM-LEAD-2026-${String(++db.seq).padStart(5, '0')}`
+      const id = `PBA${100000 + (++db.seq)}`
       const client = { id, stage: 'Prospect', members: [person()], assignedTo: f.value.assignedTo, poolState: null, batchOf: null, sourceIs: null, dataCode: null, takeoverDate: null, lastCallAt: null, callStatus: null, invStatus: null, counters: { notConnected: 0, notInterested: 0, releases: 0, poolCalls: 0 }, source: 'Manual', importDate: Date.now(), ownershipHistory: [], documents: [], createdAt: Date.now(), totalCalls: 0 }
       const req = submitRequest({ category: 'New Prospect', payload: { client } })
       toast.success(req.status === 'Approved' ? 'Prospect created' : 'Sent for approval. The Prospect is created after final approval.')

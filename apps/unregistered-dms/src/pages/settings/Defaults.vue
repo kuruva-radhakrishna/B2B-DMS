@@ -9,7 +9,7 @@ const rows = [
   { divider: true },
   { label: 'Number Format', desc: 'Indian digit grouping, as in ₹1,00,000.', value: '#,##,###', src: 'D01 §1.4' },
   { label: 'Date Format', desc: 'How dates appear across the lists and records.', value: 'dd MMM yyyy', src: 'Figma lists' },
-  { label: 'Time Format', desc: '12-hour clock with AM / PM.', value: 'hh:mm a', src: 'Figma lists' },
+  { label: 'Time Format', desc: '12-hour clock with AM and PM.', value: 'hh:mm a', src: 'Figma lists' },
 ]
 </script>
 <template>

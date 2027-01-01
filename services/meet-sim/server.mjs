@@ -22,13 +22,14 @@ const MIN = 60000
 const SITES = { [env.P_API_KEY]: 'prospect', [env.I_API_KEY]: 'investor' }
 const CODES = { NO_PERMISSION: 403, ALREADY_REGISTERED: 409, EMAIL_ALREADY_REGISTERED: 409, REGISTRATION_CLOSED: 409, ITEM_LOCKED: 409, INVALID_EMAIL: 400, MEET_NOT_FOUND: 404, MEET_CANCELLED: 409, PROVIDER_DOWN: 503, FILE_TOO_LARGE: 413, UNSUPPORTED_FILE: 415, BAD_REQUEST: 400 }
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
-// B2B_07 / MEET-002: a meet's audience is one website's people, never both. unregistered = Prospect B2B ('prospect' key), registered = Registered B2B ('investor' key).
-const AUDIENCES = ['unregistered', 'registered']
+// product owner 31 Dec 2026 (replaces MEET-002): unregistered = Prospect B2B ('prospect' key), registered = Registered B2B ('investor' key),
+// both = both websites. Any website's Admin may create a meet for any audience; it shows on the websites its audience reaches.
+const AUDIENCES = ['unregistered', 'registered', 'both']
 const AUDIENCE_OF_SITE = { prospect: 'unregistered', investor: 'registered' }
 /** Old stored values: prospects -> unregistered, investors -> registered, b2c -> the creating site's value. */
 const audienceOf = (a, site) => (a === 'prospects' ? 'unregistered' : a === 'investors' ? 'registered' : a === 'b2c' ? AUDIENCE_OF_SITE[site] || 'unregistered' : a)
 const ITEM_KINDS = ['isReminder', 'isDayCall', 'clientReminder', 'thankYou', 'missedYou']
-const seesSite = (audience, site) => audience === AUDIENCE_OF_SITE[site]
+const seesSite = (audience, site) => audience === 'both' || audience === AUDIENCE_OF_SITE[site]
 
 // Meetings V4 §3.1, §3.2: like Zoom, attendance and recordings come some time after a meet ends (the API reference: wait
 // 60–120 s for past participants; recordings are processed, moved to Money Honey storage and deleted from Zoom). Seconds
@@ -56,13 +57,13 @@ globalThis.Date = class extends RealDate {
   static now() { return realNow() + offset() }
 }
 
-// product owner 28 Dec 2026: the type of a 1-Many meet. Portal Training exists on Registered B2B only (no portal before registration).
-function sessionType(v, site) { return site === 'investor' && v === 'Portal Training' ? v : 'General' }
+// product owner 28 Dec 2026: the type of a 1-Many meet. Portal Training only when registered BAs are in the audience (no portal before registration).
+function sessionType(v, audience) { return (audience === 'registered' || audience === 'both') && v === 'Portal Training' ? v : 'General' }
 
 /** V1 ("monthly meet") data → V2 bulk meets (docs/MEETINGS_V3_REPORT.md). Runs once; safe to run again. */
 function migrate(d) {
   for (const m of d.meets || []) m.audience = audienceOf(m.audience, m.createdSite) // B2B: old audience values
-  for (const m of d.meets || []) m.meetType ||= sessionType(/portal training/i.test(m.topic || m.title || '') ? 'Portal Training' : '', m.createdSite) // product owner 28 Dec 2026
+  for (const m of d.meets || []) m.meetType ||= sessionType(/portal training/i.test(m.topic || m.title || '') ? 'Portal Training' : '', m.audience) // product owner 28 Dec 2026
   if (d.version === 2) return d
   for (const m of d.meets || []) {
     if (m.topic) continue
@@ -125,12 +126,12 @@ function demoAdmin(req) {
   if (!DEMO) throw fail('BAD_REQUEST', 'The demo clock is off. Set DEMO_MODE=true.')
   if (req.headers['x-actor-role'] !== 'Admin') throw fail('NO_PERMISSION', 'Only Admin can use the demo clock.')
 }
-/** Creating and changing bulk meets: the Admin of EACH website, for that website's own meets (B2B_07 §5.1).
- *  A meet created by the other website (createdSite) is refused.
+/** Creating and changing bulk meets: the Admin of EACH website, for the meets that show on that website (B2B_07 §5.1;
+ *  product owner 31 Dec 2026: a meet for both sites can be managed from either).
  *  TODO: an `L&D` role (and TL+ with the Create 1-Many meet switch) will be added here when L&D users come. */
 function needManager(req, what = 'change bulk meets', m = null) {
   if (!isAdmin(req)) throw fail('NO_PERMISSION', `Only Admin can ${what}.`)
-  if (m && m.createdSite !== req.site) throw fail('NO_PERMISSION', 'This bulk meet belongs to the other website.')
+  if (m && !seesSite(m.audience, req.site)) throw fail('NO_PERMISSION', 'This bulk meet is for the other website only.')
 }
 
 function meetById(id) { const m = db.meets.find((x) => x.meetId === id); if (!m) throw fail('MEET_NOT_FOUND', 'This bulk meet does not exist.'); return m }
@@ -227,7 +228,6 @@ function createBulkMeet(req, b) {
   if (!str(b.hostedBy, 120)) throw fail('BAD_REQUEST', 'Hosted by is required.')
   b = { ...b, audience: audienceOf(b.audience, req.site) }
   if (!AUDIENCES.includes(b.audience)) throw fail('BAD_REQUEST', 'Choose the audience.')
-  if (b.audience !== AUDIENCE_OF_SITE[req.site]) throw fail('BAD_REQUEST', 'A meet is only for the people of the website that creates it.')
   const closes = Number.isFinite(num(b.registrationClosesAt)) ? Math.min(num(b.registrationClosesAt), start) : start
   const draft = { ...b, start, duration, closes, schedule: cleanSchedule(b.schedule || []), whoCanInvite: cleanWho(b.whoCanInvite) }
   // product owner 28 Dec 2026: recurring 1-Many meets - one meet per date, all sharing seriesId
@@ -248,7 +248,7 @@ const created = (m) => ({ meetId: m.meetId, hostStartLink: m.hostStartLink, comm
 function buildMeet(req, b, start, extra = {}) {
   const meetingNumber = digits(11); const shift = start - b.start; const duration = b.duration
   return {
-    meetId: nextId('BM'), meetingNumber, passcode: passcodeOf(digits(6)), type: str(b.type, 30), meetType: sessionType(b.meetType, req.site), topic: str(b.topic, 160), start, duration,
+    meetId: nextId('BM'), meetingNumber, passcode: passcodeOf(digits(6)), type: str(b.type, 30), meetType: sessionType(b.meetType, b.audience), topic: str(b.topic, 160), start, duration,
     hostedBy: str(b.hostedBy, 120), speakers: str(b.speakers, 300), agenda: String(b.agenda ?? '').slice(0, 1500), audience: b.audience,
     whoCanInvite: { ...b.whoCanInvite }, registrationClosesAt: b.closes + shift, status: 'scheduled', cancelReason: null,
     allowCommonLink: !!b.allowCommonLink, // docs/MEETINGS_V3_REPORT.md, DECISION-MEET-22 (default off, confirm)
@@ -380,12 +380,23 @@ function updateOneMeet(req, m, b) {
     m.schedule = next
   }
   if (b.type !== undefined) { if (!str(b.type, 30)) throw fail('BAD_REQUEST', 'Choose the meet type.'); m.type = str(b.type, 30) }
-  if (b.meetType !== undefined) m.meetType = sessionType(b.meetType, m.createdSite)
+  if (b.audience !== undefined) {
+    const next = audienceOf(b.audience, m.createdSite)
+    if (!AUDIENCES.includes(next)) throw fail('BAD_REQUEST', 'Choose the audience.')
+    if (next !== m.audience) {
+      if (m.status !== 'scheduled') throw fail('BAD_REQUEST', 'The audience of a meet that has started or ended cannot change.')
+      // a website cannot be dropped while people from it are registered (their links would stop working without a notice)
+      const dropped = Object.keys(AUDIENCE_OF_SITE).filter((site) => seesSite(m.audience, site) && !seesSite(next, site))
+      const kept = db.registrations.filter((r) => r.meetId === m.meetId && r.status === 'approved' && dropped.includes(r.site)).length
+      if (kept) throw fail('BAD_REQUEST', `${kept} people from ${dropped.map((x) => (x === 'prospect' ? 'Prospect B2B' : 'Registered B2B')).join(' and ')} are registered for this meet. Cancel their registrations first, or keep them in the audience.`)
+      m.audience = next
+    }
+  }
+  if (b.meetType !== undefined || b.audience !== undefined) m.meetType = sessionType(b.meetType ?? m.meetType, m.audience)
   if (b.topic !== undefined) { if (!str(b.topic, 160)) throw fail('BAD_REQUEST', 'Topic is required.'); m.topic = str(b.topic, 160) }
   if (b.hostedBy !== undefined) { if (!str(b.hostedBy, 120)) throw fail('BAD_REQUEST', 'Hosted by is required.'); m.hostedBy = str(b.hostedBy, 120) }
   if (b.speakers !== undefined) m.speakers = str(b.speakers, 300)
   if (b.agenda !== undefined) m.agenda = String(b.agenda).slice(0, 1500)
-  if (b.audience !== undefined) { if (audienceOf(b.audience, m.createdSite) !== m.audience) throw fail('BAD_REQUEST', 'The audience of a meet cannot change; it is the people of the website that created it.') }
   if (b.whoCanInvite !== undefined) m.whoCanInvite = cleanWho(b.whoCanInvite)
   if (b.messages !== undefined) m.messages = cleanMessages(b.messages)
   if (b.start !== undefined || b.duration !== undefined) {
@@ -507,7 +518,7 @@ function putSettings(req, b) {
   db.settings = { ...b, updatedAt: Date.now(), updatedBy: str(req.headers['x-actor'], 120) }
   return { settings: db.settings }
 }
-/** Each website publishes its employees (no client data) so Prospect DMS Admin can pick and count them (DECISION-MEET-V1-11). */
+/** Each website publishes its employees (no client data) so the Admin of either website can pick and count them for a meet that shows on both (DECISION-MEET-V1-11). */
 function putDirectory(req, b) {
   const list = (Array.isArray(b.employees) ? b.employees : []).slice(0, 5000)
     .map((e) => ({ mhfId: str(e.mhfId, 20), name: str(e.name, 80), role: str(e.role, 20), reportsTo: str(e.reportsTo, 20) || null, active: e.active !== false })).filter((e) => e.mhfId)
@@ -515,7 +526,7 @@ function putDirectory(req, b) {
   return { count: list.length }
 }
 function getDirectory(req) {
-  if (req.site !== 'prospect' || !isAdmin(req)) throw fail('NO_PERMISSION', 'Only Admin in Prospect DMS can read the employee directory.')
+  if (!isAdmin(req)) throw fail('NO_PERMISSION', 'Only Admin can read the employee directory.') // for "Who can invite" on a meet for both sites
   return { sites: Object.fromEntries(Object.entries(db.directory).map(([k, v]) => [k, v])) }
 }
 /** Counts only: numbers keyed by employee MHF ID and by schedule item (DECISION-MEET-V1-13). Anything else is dropped. */

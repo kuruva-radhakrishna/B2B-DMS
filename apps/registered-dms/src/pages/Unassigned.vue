@@ -101,7 +101,7 @@ function doAssign() {
     <PageHeader :crumbs="[{ label: 'Inactive BA Queue', to: '/unassigned' }, { label: 'List', chevron: true }]" />
     <JunkDialog v-model:open="junkOpen" :count="selection.length" @confirm="doJunk" />
     <ListToolbar v-model:search="search" v-model:quick-values="quickValues" v-model:advanced="advanced" v-model:sort="sort"
-      placeholder="BA Code / Name / Mobile" :quick="quick" :filter-fields="filterFields" :sort-fields="sortFields" @refresh="refresh" />
+      placeholder="BA Code, Name or Mobile" :quick="quick" :filter-fields="filterFields" :sort-fields="sortFields" @refresh="refresh" />
     <SilentFilterBar v-if="silentIds" :count="rows.length" @clear="clearSilent" />
     <DataTable :bulk-options="[{ label: 'Assign to', icon: 'lucide-user-plus', onClick: openAssign }, { label: 'Junk', icon: 'lucide-trash-2', onClick: () => (junkOpen = true) }]" v-model:selection="selection" :columns="columns" :rows="rows" :loading="loading" selectable
       empty-text="No Registered BAs in the Inactive BA Queue" empty-hint="Registered BAs arrive here only through the system timers (UN-002)." @row-click="openRecord">

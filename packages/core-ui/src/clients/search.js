@@ -3,8 +3,8 @@
 //
 // The index is built once from the records and then only looked up: a key press never walks every record (§4 "Speed").
 //   names    the first 2 letters of every name word        -> people
-//   ids      every 4 characters of every Client ID          -> people     (CRM-LEAD-2026-00014, BA060903)
-//   numbers  the last block of digits of every ID, 4 at a time -> people  ("00014" finds CRM-LEAD-2026-00014)
+//   ids      every 4 characters of every Client ID          -> people     (PBA100014, BA60903)
+//   numbers  the last block of digits of every ID, 4 at a time -> people  ("00014" finds PBA100014)
 //   mobiles  every 4 digits of every mobile number           -> people
 //   family   every 4 characters of every Family ID           -> records  (FAM-M00002)
 //   referred the referrer's Client ID                        -> people they referred
@@ -78,7 +78,7 @@ export function readQuery(raw) {
   return {
     text,
     mobile: mobile.length >= GRAM ? mobile : '',
-    // a partial ID: 4+ characters with a letter (BA000609, LEAD-2026-0001, FAM-M0002), or 4+ digits of its last block
+    // a partial ID: 4+ characters with a letter (BA00609, PBA10001, FAM-M0002), or 4+ digits of its last block
     id: idLike && id.length >= GRAM ? id : '',
     numberOnly: /^\d+$/.test(id),
     words: /[a-z]/i.test(text) && text.replace(/[^a-z]/gi, '').length >= 2 ? nameWords(text) : [],

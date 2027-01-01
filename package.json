@@ -35,6 +35,8 @@
     "start:content": "node scripts/service.mjs start content",
     "stop:meet-sim": "node scripts/service.mjs stop meet-sim",
     "start:meet-sim": "node scripts/service.mjs start meet-sim",
+    "stop:limits": "node scripts/service.mjs stop limits",
+    "start:limits": "node scripts/service.mjs start limits",
     "market:feed": "node scripts/market-feed.mjs",
     "demo:meetings": "node scripts/demo-meetings.mjs",
     "demo:live": "node scripts/demo-live.mjs",

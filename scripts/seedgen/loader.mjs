@@ -1,4 +1,4 @@
-﻿// Node module-resolution hook for the seed generator. Maps the apps' "@/" alias to <srcRoot>/, resolves Vite-style
+﻿// Node module-resolution hook for the seed generator and the time-limit checks (services/limits). Maps the apps' "@/" alias to <srcRoot>/, resolves Vite-style
 // extensionless imports, and swaps the Pinia store for scripts/seedgen/plain-db.mjs so the REAL service files run in Node.
 import { pathToFileURL, fileURLToPath } from 'node:url'
 import path from 'node:path'

@@ -1,5 +1,5 @@
 <script setup>
-// Events tab (D03 §5; EVT-001..005; Fig 11025). Recently added first by default; When / Type / Order to plan; no deletion.
+// Events tab (D03 §5; EVT-001..005; Fig 11025). Recently added first by default; Event Type, Event Date and Sort to plan; no deletion.
 // Editing: creator and the owner's seniors (D05 §4.6). Creating on a Pool record converts it to Prospect (POOL-012).
 import MeetStatusPill from '@mh/core-ui/meet/MeetStatusPill.vue'
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
@@ -58,20 +58,18 @@ const type = ref(undefined)
 const types = computed(() => [...new Set(allEvents.value.map(typeOf))].sort())
 // each type says how many it has in the chosen dates
 const typeOptions = computed(() => types.value.map((v) => ({ label: `${v} (${allEvents.value.filter((e) => typeOf(e) === v && whenTest(e)).length})`, value: v })))
-const ORDERS = [
-  { label: 'Recently added', value: 'added' }, // product owner, 21 Dec 2026: the default, a timeline of what was done
-  { label: 'Coming up first', value: 'soonest' }, // upcoming nearest-first, then past most-recent-first (planning view)
-  { label: 'Event date: latest first', value: 'latest' },
-]
-const order = ref('added')
-const orderLabel = computed(() => ORDERS.find((o) => o.value === order.value)?.label)
-const orderItems = computed(() => ORDERS.map((o) => ({ label: o.label, icon: o.value === order.value ? 'lucide-check' : undefined, onClick: () => (order.value = o.value) })))
+// 31 Dec 2026, product owner: two sorts, Created Date and Event Date; the arrow turns the order around, as in the lists
+// (components/list/SortPanel). Default: Created Date, latest first.
+const SORTS = [{ label: 'Created Date', value: 'created' }, { label: 'Event Date', value: 'date' }]
+const sortBy = ref('created')
+const sortDir = ref('desc')
+const sortItems = computed(() => SORTS.map((o) => ({ label: o.label, icon: o.value === sortBy.value ? 'lucide-check' : undefined, onClick: () => (sortBy.value = o.value) })))
 const list = computed(() => {
   const out = allEvents.value.filter((e) => (!type.value || typeOf(e) === type.value) && whenTest(e))
-  const at = (e) => (tba(e) ? Infinity : startOf(e))
-  if (order.value === 'soonest') return out.sort((a, b) => (isUpcoming(a) === isUpcoming(b) ? (isUpcoming(a) ? at(a) - at(b) : at(b) - at(a)) : isUpcoming(a) ? -1 : 1))
-  if (order.value === 'latest') return out.sort((a, b) => at(b) - at(a))
-  return out.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0) || startOf(b) - startOf(a))
+  const at = (e) => (tba(e) ? Number.MAX_SAFE_INTEGER : startOf(e)) // no date yet: after every dated event
+  const made = (e) => e.createdAt || 0
+  const up = sortBy.value === 'date' ? (a, b) => at(a) - at(b) || made(a) - made(b) : (a, b) => made(a) - made(b) || at(a) - at(b)
+  return out.sort(sortDir.value === 'asc' ? up : (a, b) => up(b, a))
 })
 const filtered = computed(() => !!when.value || !!type.value)
 function clearFilters() { when.value = undefined; type.value = undefined }
@@ -167,7 +165,10 @@ function meetLine(e) {
         <DateRangeFilter v-model="when" label="Event Date" :presets="EVENT_DATES" future data-testid="events-when" />
         <span v-if="filtered" class="text-sm text-ink-gray-5" data-testid="events-showing">{{ list.length }} of {{ allEvents.length }}</span>
         <Button v-if="filtered" variant="ghost" size="sm" label="Clear" class="!text-ink-gray-5" data-testid="events-clear" @click="clearFilters" />
-        <div class="ml-auto"><Dropdown :options="orderItems" align="end"><Button icon-left="lucide-arrow-down-up" :label="orderLabel" data-testid="events-order" /></Dropdown></div>
+        <div class="ml-auto flex items-center" data-testid="events-order">
+          <Button class="rounded-r-none border-r border-outline-gray-2" :icon="sortDir === 'desc' ? 'lucide-arrow-up-z-a' : 'lucide-arrow-down-a-z'" :aria-label="sortDir === 'desc' ? 'Descending' : 'Ascending'" :title="sortDir === 'desc' ? 'Latest first' : 'Earliest first'" data-testid="events-order-dir" @click="sortDir = sortDir === 'desc' ? 'asc' : 'desc'" />
+          <Dropdown :options="sortItems" align="end"><Button class="shrink-0 rounded-l-none" :label="SORTS.find((o) => o.value === sortBy).label" icon-right="lucide-chevron-down" data-testid="events-order-by" /></Dropdown>
+        </div>
       </div>
     </template>
     <div v-if="!allEvents.length" class="flex flex-col items-center gap-2 py-16 text-center">

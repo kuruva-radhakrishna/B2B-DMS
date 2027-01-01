@@ -47,7 +47,7 @@ export const PAN_RE = /^[A-Z]{5}[0-9]{4}[A-Z]$/
 export function checkPan(value) {
   const v = String(value || '').trim().toUpperCase()
   if (!v) return 'empty'
-  if (!PAN_RE.test(v) && !/^BA\d{6}$/.test(v)) return 'invalid'
+  if (!PAN_RE.test(v) && !/^BA\d{5}$/.test(v)) return 'invalid'
   return 'ok'
 }
 /** Everyone in an investor group is already verified on the platform (they arrive only by F1 or migration). */
@@ -104,7 +104,7 @@ function junkLogEntry(c, action, from, comment = '', by = null) {
 export function junkLogCsv() {
   const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
   const head = ['Date & Time', 'Action', 'Done By', 'BA Code', 'Name', 'Mobile No.', 'City & State', 'AUM (₹)', 'Last Transaction Date',
-    'Last Transaction Product', 'Last Transaction Amount (₹)', 'Previous RM', 'Book Code', 'Reason / Comment', 'Full Record (JSON)']
+    'Last Transaction Product', 'Last Transaction Amount (₹)', 'Previous RM', 'Book Code', 'Reason', 'Full Record (JSON)']
   const rows = [...db().junkLog].sort((a, b) => b.at - a.at).map((e) => {
     let c = {}; try { c = JSON.parse(e.record || '{}') } catch { /* keep the readable columns empty */ }
     const code = c.dataCode || c.prevDataCode // the advisor is the owner of the Data Code the investor sat under

@@ -436,7 +436,7 @@ export function createUserMgmt(d) {
     const codeKey = (cs) => cs.map((c) => `${c.code}:${c.bas}`).sort().join()
     if (codeKey(h.codes) !== codeKey(req.totals.codes)) same.push(`BAs ${h.codes.reduce((s, c) => s + c.bas, 0)} (was ${req.totals.codes.reduce((s, c) => s + c.bas, 0)})`)
     if (same.length) throw new UserError(`Holdings changed: ${same.join(', ')}. Please review the allocation.`)
-    if (h.pendingReg) throw new UserError(`${h.pendingReg} records are awaiting registration. Resolve them on the Exceptions page first.`)
+    if (h.pendingReg) throw new UserError(`${h.pendingReg} records are awaiting registration. Wait for Registered B2B to accept them. If one has failed, open the client on Prospect B2B and use Retry or Revert.`)
     const bad = wizardError(from.id, req.totals, req.plan, req)
     if (bad) throw new UserError(bad)
     // 2. split the plan per website

@@ -8,20 +8,33 @@ export const BA_PROFILES = [
   'Stock Broker (Sub-Broker)', 'Student',
 ]
 export const RATINGS = [5, 4.5, 4, 3, 2, 1]
-export const PRACTICE_TYPES = ['Full-time Advisor', 'Part-time / Side Business', 'Fresher / Starting New', 'Working Professional']
-export const CLIENT_SEGMENTS = ['Retail', 'HNI / Ultra HNI', 'NRI', 'Corporate / Trusts', 'Govt Employees']
+// 31 Dec 2026, product owner: plain words, no "A / B" labels or choices (the old values are read through RENAMED below)
+export const PRACTICE_TYPES = ['Full-time Advisor', 'Part-time', 'Fresher', 'Working Professional']
+export const CLIENT_SEGMENTS = ['Retail', 'HNI', 'NRI', 'Corporates and Trusts', 'Government Employees']
 export const REGISTERED_BROKERS = ['NJ Wealth', 'Prudent', 'IIFL', 'SMC', 'Motilal Oswal', 'Angel One', 'Asset Plus', 'Nuvama', 'Z-Fund', 'Funds India', 'Sharekhan', 'Other']
-export const INSURANCE_TYPES = ['LI', 'HI', 'GI']
-export const PITCH_GAPS = ['Fixed Income (FI)', 'Corporate FD', 'NCDs', '54 EC Bonds', 'RBI Bonds', 'Bank FD', 'Mutual Funds', 'Gift City / SIF']
-export const REQUESTED_ACTIONS = ['Brokerage / Commission Chart', 'Personalized Flyers', 'Online Portal / NSE Access', 'Product / NISM Training', 'Change of Broker (COB)', 'Physical / Offline Meet']
-export const PAIN_POINTS = ['None', 'Poor Service / Support', 'Low Commission', 'No Fixed Income Desk', 'No Online Portal', 'Limited AMCs']
+export const INSURANCE_TYPES = ['Life', 'Health', 'General']
+export const PITCH_GAPS = ['Fixed Income', 'Corporate FD', 'NCDs', '54 EC Bonds', 'RBI Bonds', 'Bank FD', 'Mutual Funds', 'GIFT City', 'SIF']
+export const REQUESTED_ACTIONS = ['Commission Chart', 'Personalized Flyers', 'Portal Access', 'Training', 'Change of Broker', 'In-Person Meeting']
+export const PAIN_POINTS = ['None', 'Poor Service', 'Low Commission', 'No Fixed Income Desk', 'No Online Portal', 'Limited AMCs']
+/** Old stored choice -> new choice(s). Read when a profile is opened, so records saved before 31 Dec 2026 keep their ticks. */
+export const RENAMED = {
+  'Part-time / Side Business': 'Part-time', 'Fresher / Starting New': 'Fresher',
+  'HNI / Ultra HNI': 'HNI', 'Corporate / Trusts': 'Corporates and Trusts', 'Govt Employees': 'Government Employees',
+  LI: 'Life', HI: 'Health', GI: 'General',
+  'Fixed Income (FI)': 'Fixed Income', 'Gift City / SIF': ['GIFT City', 'SIF'],
+  'Brokerage / Commission Chart': 'Commission Chart', 'Online Portal / NSE Access': 'Portal Access', 'Product / NISM Training': 'Training',
+  'Change of Broker (COB)': 'Change of Broker', 'Physical / Offline Meet': 'In-Person Meeting',
+  'Poor Service / Support': 'Poor Service', 'In Process (NISM)': 'In Process',
+}
+const renamedList = (v) => (v || []).flatMap((x) => RENAMED[x] ?? x)
+const renamedText = (v) => { const n = RENAMED[v]; return n === undefined ? v : Array.isArray(n) ? n[0] : n }
 
 /** The single-choice fields of the product and channel matrix: [key, label, choices]. */
 export const MATRIX_FIELDS = [
-  ['arnStatus', 'ARN / AMFI', ['Yes', 'No', 'In Process (NISM)']],
+  ['arnStatus', 'ARN', ['Yes', 'No', 'In Process']],
   ['mfClient', 'Mutual Funds (Client)', ['Yes', 'No']],
-  ['directMf', 'Direct MF', ['Yes', 'No']],
-  ['mfPersonal', 'MF Personal', ['None', 'Direct', 'ARN', 'Broker', 'Family ARN']],
+  ['directMf', 'Direct Mutual Funds', ['Yes', 'No']],
+  ['mfPersonal', 'Mutual Funds (Personal)', ['None', 'Direct', 'ARN', 'Broker', 'Family ARN']],
   ['corporateFd', 'Corporate FD', ['No', 'Yes', 'Direct Only']],
   ['directFd', 'Direct FD', ['No', 'Yes']],
   ['bankFdClient', 'Bank FD (Client)', ['No', 'Yes']],
@@ -39,8 +52,8 @@ const inOrder = (all, v) => { const s = new Set(v || []); return all.filter((x) 
 export function profileDraft(record) {
   const p = record?.baProfile || {}
   const baProfile = {}
-  for (const k of TEXT_KEYS) baProfile[k] = p[k] ?? ''
-  for (const [k, all] of Object.entries(LIST_KEYS)) baProfile[k] = inOrder(all, p[k])
+  for (const k of TEXT_KEYS) baProfile[k] = renamedText(p[k] ?? '')
+  for (const [k, all] of Object.entries(LIST_KEYS)) baProfile[k] = inOrder(all, renamedList(p[k]))
   return { profiles: inOrder(BA_PROFILES, record?.profiles), rating: record?.rating || '', baProfile }
 }
 

@@ -44,11 +44,15 @@ export function migrateData() {
       changed++
     }
     for (const r of x.general_info || []) {
-      const to = { 'Internet Account No.': 'WiFi / Internet Account No.', 'Set Top Box Subscriber ID': 'Set Top Box / DTH Subscriber ID' }[r.service_type]
+      const to = { 'WiFi / Internet Account No.': 'Internet Account No.', 'Set Top Box Subscriber ID': 'DTH Subscriber ID', 'Set Top Box / DTH Subscriber ID': 'DTH Subscriber ID', 'Mobile Bill (Postpaid number / account)': 'Mobile Bill (Postpaid)' }[r.service_type]
       if (to) { r.service_type = to; changed++ }
     }
   }
   changed += stripWordingMarker(db)
+  // 31 Dec 2026: exception names say RM and client
+  const EXC = { 'Two IS on one BA': 'Two RMs on one BA', 'Two IS on one family': 'Two RMs on one BA', 'Matches an existing family': 'Matches an existing client' }
+  for (const e of db.exceptions || []) if (EXC[e.type]) { e.type = EXC[e.type]; changed++ }
+  for (const c of db.clients) if (EXC[c.callBlocked?.reason]) { c.callBlocked.reason = EXC[c.callBlocked.reason]; changed++ }
   // product owner 28 Dec 2026: 1-1 Intro and Portal Training are event types; older tagged video events take the type
   for (const e of db.events) if (normaliseEventType(e)) changed++
   // quiz notifications that reached Admin by mistake (21 Nov 2026): Admin is never notified of quizzes
@@ -193,7 +197,7 @@ export function migrateData() {
   }
   // seeded investor families had no Client ID / platform family, so the conversion wizard could not tell a member who
   // registered in a different platform family (separate investor group) from one joining the existing group
-  const SEEDED = { 'HND-20250512-0001': ['BA060901', 'PF-20901'], 'HND-20260315-0002': ['BA060902', 'PF-20902'], 'HND-20241104-0003': ['BA060903', 'PF-20903'] }
+  const SEEDED = { 'HND-20250512-0001': ['BA60901', 'PF-20901'], 'HND-20260315-0002': ['BA60902', 'PF-20902'], 'HND-20241104-0003': ['BA60903', 'PF-20903'] }
   for (const c of db.clients) for (const m of c.members || []) {
     const known = m.investor && !m.investor.cid && SEEDED[m.investor.handoverId]
     if (!known) continue

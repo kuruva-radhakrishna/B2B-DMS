@@ -114,7 +114,7 @@ await step('J3 TL approves -> moves to VP', async () => {
 
 // ---------- J4 data change approval (seeded APR-1 pending at VP) ----------
 await step('J4 VP opens Review Changes drawer and approves', async () => {
-  await login('MHF500003'); await page.goto(BASE + '/record/CRM-LEAD-2026-00014?tab=data'); await w(900)
+  await login('MHF500003'); await page.goto(BASE + '/record/PBA100014?tab=data'); await w(900)
   await page.getByRole('button', { name: /Review changes/i }).click(); await w(400)
   await page.screenshot({ path: OUT + 'j4_drawer.png' })
   await page.locator('aside').getByRole('button', { name: 'Submit & Approve' }).click(); await w(700)
@@ -140,7 +140,7 @@ await step('J4 WhatsApp tick saves without approval', async () => {
 
 // ---------- J6 Convert to Investor: now the conversion wizard (full flow in qa/split.mjs TS-01..TS-17) ----------
 await step('J6 Convert opens the Transaction Platform wizard (split)', async () => {
-  await page.goto(BASE + '/record/CRM-LEAD-2026-00014'); await w(800)
+  await page.goto(BASE + '/record/PBA100014'); await w(800)
   await page.getByRole('button', { name: 'Convert' }).click(); await w(400)
   await dialog().getByText('Register as BA').click(); await dialog().getByRole('button', { name: 'SUBMIT' }).click(); await w(800)
   if (!(await page.getByTestId('wizard-rows').count())) throw new Error('wizard step 1 missing')
@@ -158,7 +158,7 @@ await step('J8 Task complete requires remark', async () => {
 await onSite(I, 'MHF500007')
 // ---------- J7 Deal ----------
 await step('J7 Create deal on investor (Investor DMS)', async () => {
-  await page.goto(BASE + '/record/BA060901?tab=deals'); await w(800) // Deepak Shah, an investor of Anubhav
+  await page.goto(BASE + '/record/BA60901?tab=deals'); await w(800) // Deepak Shah, an investor of Anubhav
   await page.getByRole('button', { name: /Create deal/ }).first().click(); await w(500)
   await page.screenshot({ path: OUT + 'j7_deal.png' })
   const d = page.locator('[role=dialog]').last()
@@ -180,7 +180,7 @@ await step('J10 Admin assigns unassigned investor (Investor DMS)', async () => {
   await page.keyboard.press('Escape'); await w(300)
 })
 await step('A1 Portfolio icon on a Registered BA -> Portfolio & Insights tab (Registered B2B)', async () => {
-  await page.goto(BASE + '/record/BA060070'); await w(900) // a Registered BA the simulated platform knows (most demo BAs are not on it)
+  await page.goto(BASE + '/record/BA60070'); await w(900) // a Registered BA the simulated platform knows (most demo BAs are not on it)
   await page.locator('button[aria-label=Portfolio]').click(); await w(600)
   if (!/tab=portfolio/.test(page.url()) || !(await page.getByTestId('portfolio-tab').count())) throw new Error('portfolio tab missing: ' + page.url())
 })
@@ -201,9 +201,9 @@ await step('A4 Unassigned bulk has Junk (Investor DMS)', async () => {
   await page.keyboard.press('Escape'); await w(200)
 })
 await step('C6 Investor Data tab shows BA Code (Investor DMS)', async () => {
-  await page.goto(BASE + '/record/BA060902?tab=data'); await w(900)
+  await page.goto(BASE + '/record/BA60902?tab=data'); await w(900)
   const t = await page.getByTestId('person-client-id').innerText()
-  if (!/BA Code: BA\d{6}/.test(t)) throw new Error(t) // Registered B2B says "BA Code" (29 Dec 2026)
+  if (!/BA Code: BA\d{5}/.test(t)) throw new Error(t) // Registered B2B says "BA Code" (29 Dec 2026)
 })
 await step('B7 Investor groups hold verified people only: no Add / Remove member (DECISION-23)', async () => {
   if (await page.getByRole('button', { name: 'Send for Approval' }).count()) { /* nothing */ }
@@ -294,10 +294,10 @@ await step('B4 Sort like Frappe CRM (single, add, count badge, clear)', async ()
 })
 // retired 29 Dec 2026: B2B has no group members (was: "Group member shows own Client ID"); the BA's own Client ID is checked instead
 await step('B5 One BA per record: own Client ID, no Group Member tabs (Data tab)', async () => {
-  await login('MHF500007'); await page.goto(BASE + '/record/CRM-LEAD-2026-00014'); await w(900)
+  await login('MHF500007'); await page.goto(BASE + '/record/PBA100014'); await w(900)
   await page.getByRole('button', { name: 'Data', exact: true }).first().click(); await w(500)
   const id = await page.getByTestId('person-client-id').innerText()
-  if (!/CRM-LEAD-2026-00014|BA\d{6}/.test(id)) throw new Error('primary ' + id) // an Investor shows its CID
+  if (!/PBA100014|BA\d{5}/.test(id)) throw new Error('primary ' + id) // an Investor shows its CID
   if (await page.getByRole('button', { name: /Group Member/ }).count()) throw new Error('Group Member tab shown')
   await page.screenshot({ path: OUT + 'b5_client_id.png' })
 })

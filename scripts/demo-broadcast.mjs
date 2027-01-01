@@ -191,7 +191,7 @@ const ADMIN = 'u_admin', PRES = 'u_pres', VP = 'u_vp', DAVID = 'u_tl1', JOHN = '
 
   // a family of 3: the primary with two WhatsApp numbers (a chat on the second, so it is picked first) and an email, the
   // second with email only, the third already in a list
-  const famC = s.clients.find((c) => c.id === 'CRM-LEAD-2026-00014' && c.assignedTo === JOHN && c.members.length >= 3)
+  const famC = s.clients.find((c) => c.id === 'PBA100014' && c.assignedTo === JOHN && c.members.length >= 3)
     || s.clients.find((c) => c.assignedTo === JOHN && ['Prospect', 'Lead'].includes(c.stage) && c.members.length >= 3)
   let fam = null
   if (famC) {

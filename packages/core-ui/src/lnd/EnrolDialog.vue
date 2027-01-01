@@ -30,7 +30,7 @@ function go() {
       <FormControl v-model="q" placeholder="Search by name, mobile or ID" data-testid="enrol-search" />
       <div class="max-h-72 overflow-y-auto rounded-4 border">
         <table class="w-full text-sm">
-          <thead class="sticky top-0 bg-surface-gray-1 text-left text-ink-gray-5"><tr><th class="w-8 py-1.5 pl-3"><input type="checkbox" class="rounded-4" :checked="allOn" @change="toggleAll" /></th><th class="font-normal">Name</th><th class="font-normal">Status</th><th class="font-normal">Owner</th><th class="font-normal">Eligible</th></tr></thead>
+          <thead class="sticky top-0 bg-surface-gray-1 text-left text-ink-gray-5"><tr><th class="w-8 py-1.5 pl-3"><input type="checkbox" class="rounded-4" :checked="allOn" @change="toggleAll" /></th><th class="font-normal">Name</th><th class="font-normal">Status</th><th class="font-normal">Assigned to</th><th class="font-normal">Eligible</th></tr></thead>
           <tbody>
             <tr v-for="r in rows" :key="r.id" class="border-t" :class="r.reason && 'text-ink-gray-5'" data-testid="enrol-row">
               <td class="py-1.5 pl-3"><input type="checkbox" class="rounded-4" :disabled="!!r.reason" :checked="picked.has(r.id)" @change="toggle(r.id)" /></td>

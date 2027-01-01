@@ -26,7 +26,7 @@ export function migrateData() {
       changed++
     }
     for (const r of x.general_info || []) {
-      const to = { 'Internet Account No.': 'WiFi / Internet Account No.', 'Set Top Box Subscriber ID': 'Set Top Box / DTH Subscriber ID' }[r.service_type]
+      const to = { 'WiFi / Internet Account No.': 'Internet Account No.', 'Set Top Box Subscriber ID': 'DTH Subscriber ID', 'Set Top Box / DTH Subscriber ID': 'DTH Subscriber ID', 'Mobile Bill (Postpaid number / account)': 'Mobile Bill (Postpaid)' }[r.service_type]
       if (to) { r.service_type = to; changed++ }
     }
   }

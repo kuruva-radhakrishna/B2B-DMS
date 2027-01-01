@@ -59,7 +59,7 @@ const MIN = { minutes: 1, hours: 60, days: 1440, weeks: 10080 }
 const toMinutes = (n) => (Number(n.before) || 0) * (MIN[n.interval] || 1)
 const fromMinutes = (m) => (m % 10080 === 0 ? { type: 'Notification', before: m / 10080, interval: 'weeks' } : m % 1440 === 0 ? { type: 'Notification', before: m / 1440, interval: 'days' } : m % 60 === 0 && m >= 60 ? { type: 'Notification', before: m / 60, interval: 'hours' } : { type: 'Notification', before: m, interval: 'minutes' })
 const defaultNotifications = () => (db.settings?.eventReminders?.length ? db.settings.eventReminders : [10]).map(fromMinutes)
-const notificationsOf = (e) => (e.notifications?.length ? e.notifications.map((n) => ({ ...n })) : (e.reminders || []).map(fromMinutes))
+const notificationsOf = (e) => (Array.isArray(e.notifications) ? e.notifications.map((n) => ({ ...n })) : (e.reminders || []).map(fromMinutes)) // all rows removed = no reminder
 const blank = () => {
   const s = nextMinute() // never in the past
   const e = new Date(s.getTime() + 2 * 60000) // default length 2 minutes (product owner, 13 Nov 2026)
@@ -178,6 +178,7 @@ function saveWrapUp() {
   if (r.descriptionSaved || titled) toast.success('Event updated')
   open.value = false
 }
+const NOT_SAVED = 'The meeting could not be saved. Please try again.' // never close or stay silent on a failure (31 Dec 2026)
 async function submitInternal() {
   if (!f.value.title.trim()) { error.value = 'Title is required.'; return }
   if (avail.value.busy.length && !clashOk.value) { stage.value = 'clash'; return }
@@ -193,7 +194,7 @@ async function submitInternal() {
     const r = await createInternalMeeting({ ...body, clashes: clashOk.value ? avail.value.busy.map((b) => b.userId) : [] })
     if (!r.ok) { error.value = r.message; retryable.value = r.code === 'PROVIDER_DOWN'; return }
     made.value = r.event; stage.value = 'result'
-  } finally { saving.value = false }
+  } catch (err) { console.error(err); error.value = NOT_SAVED } finally { saving.value = false }
 }
 const meetingEvent = computed(() => !!props.event && (!!props.event.meeting || isVideoType(props.event.type) || props.event.type === 'In-Person Meeting'))
 // a booked 1-1 can still move between the video types until it is held (as its tag could before); other meetings keep their type
@@ -319,7 +320,7 @@ async function submitMeeting() {
     const startOf = () => combineDateTime(f.value.date, f.value.startT)
     if (props.event) {
       const e = props.event
-      const r = await updateOneToOne(e, { type: f.value.type, start: startOf(), duration: Number(f.value.duration), attendees: f.value.attendees, memberKey: f.value.memberKey, memberKeys: [f.value.memberKey, ...(f.value.extraKeys || [])], sendClientInvite: f.value.sendInvite, sendUpdates: f.value.sendUpdates, saveContacts: f.value.saveContacts, title: f.value.title.trim() || e.title, description: f.value.description })
+      const r = await updateOneToOne(e, { type: f.value.type, start: startOf(), duration: Number(f.value.duration), attendees: f.value.attendees, memberKey: f.value.memberKey, memberKeys: [f.value.memberKey, ...(f.value.extraKeys || [])], sendClientInvite: f.value.sendInvite, sendUpdates: f.value.sendUpdates, saveContacts: f.value.saveContacts, title: f.value.title.trim() || e.title, description: f.value.description, notifications: f.value.notifications.map((n) => ({ ...n })) })
       if (!r.ok) { error.value = r.message; retryable.value = r.code === 'PROVIDER_DOWN'; return }
 
       toast.success('Meeting updated'); open.value = false; return
@@ -329,7 +330,7 @@ async function submitMeeting() {
         askAdmin: askAdmin.value, clashes: clashOk.value ? avail.value.busy.map((b) => b.userId) : [] })
     if (!r.ok) { error.value = r.message; retryable.value = r.code === 'PROVIDER_DOWN'; return }
     made.value = r.event; stage.value = 'result'
-  } finally { saving.value = false }
+  } catch (err) { console.error(err); error.value = NOT_SAVED } finally { saving.value = false }
 }
 async function confirmCancel() {
   saving.value = true
@@ -474,7 +475,7 @@ function cancel() { open.value = false; emit('cancel') }
         </template>
         <template v-if="!clientId && f.type !== 'Internal Meeting'">
           <label class="text-ink-gray-6">Linked With <span class="text-ink-red-5">*</span></label>
-          <Combobox v-model="f.clientId" :options="linkable" placeholder="Add Prospect/Lead or Registered BA" :disabled="over" />
+          <Combobox v-model="f.clientId" :options="linkable" placeholder="Add a Prospect, Lead or Registered BA" :disabled="over" />
         </template>
         <template v-if="groupPeople.length > 1 && !isOne">
           <label class="text-ink-gray-6">BA Name</label>

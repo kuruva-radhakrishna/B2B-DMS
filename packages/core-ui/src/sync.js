@@ -68,7 +68,10 @@ function tracker(store, localKeys, onChange) {
   let pumping = false
   let safety = null; let seen = null
   const BIG = 200 // more records than this waiting: keep the 2 s safety check running until they are watched
-  function watchRecord(r, proxy) { recStop.set(r, scope.run(() => watch(proxy, () => { recText.delete(r); onChange() }, { deep: true, flush: 'sync' }))) }
+  // Not in `scope` (31 Dec 2026): Vue takes a stopped watcher out of its scope's list with a search, so with 60,000 records a
+  // full reload (every transact: a new meeting, a registration) froze the page for about 50 s. Called from a timer (step),
+  // so no other scope is active; each is stopped by its own handle (recStop).
+  function watchRecord(r, proxy) { recStop.set(r, watch(proxy, () => { recText.delete(r); onChange() }, { deep: true, flush: 'sync' })) }
   function step() {
     const end = performance.now() + 25
     while (pending.length && performance.now() < end) {
@@ -318,7 +321,7 @@ function renumber(mine, base, theirs) {
     const i = r && typeof r === 'object' ? r.id : null
     if (typeof i !== 'string' || baseIds.has(`${k}|${i}`) || !theirAdded.has(`${k}|${i}`)) continue
     const m = /^(.*?)(\d+)$/.exec(i); if (!m) continue
-    seq++; map.set(i, `${m[1]}${String(seq).padStart(m[2].length, '0')}`) // EV-1004, CRM-LEAD-2026-01004
+    seq++; map.set(i, `${m[1]}${String(seq).padStart(m[2].length, '0')}`) // EV-1004, PBA101004
   }
   if (!map.size) return { state: mine, seq }
   const walk = (x) => (typeof x === 'string' ? (map.get(x) ?? x) : Array.isArray(x) ? x.map(walk) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([a, b]) => [a, walk(b)])) : x)

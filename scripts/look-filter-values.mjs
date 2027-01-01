@@ -42,7 +42,7 @@ console.log('list after filter: ' + (await page.locator('main').innerText()).rep
 await page.keyboard.press('Escape')
 
 // ---- Data tab
-await page.goto(BASE + '/#/record/BA071308?tab=data'); await page.waitForTimeout(3000)
+await page.goto(BASE + '/#/record/BA71308?tab=data'); await page.waitForTimeout(3000)
 const heads = await page.locator('[data-group-head]').allInnerTexts()
 console.log('group heads:', heads.map((h) => h.replace(/\s+/g, ' ')).join(' / '))
 const secs = await page.locator('section[data-section]').evaluateAll((els) => els.map((e) => e.dataset.section))

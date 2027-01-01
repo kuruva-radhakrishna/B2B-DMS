@@ -22,7 +22,7 @@ const RULES = {
   amount: 'Above the line: money in from SIP instalments (new SIPs and renewals) and lumpsum (with fixed income). Below: redemptions. Dot: net inflow.',
   txns: 'Number of transactions: new SIPs, lumpsum and fixed income purchases, and redemptions. SIP renewals (later instalments) are money in, shown under Amount, but not new transactions.',
   clients: 'Unique clients who made at least one transaction, and clients whose first ever transaction fell in that week or month. Counts only.',
-  ticket: 'Average size of a new purchase: the first instalment of each new SIP and each lumpsum / fixed income purchase.',
+  ticket: 'Average size of a new purchase: the first instalment of each new SIP and each lumpsum or fixed income purchase.',
 }
 const rows = computed(() => props.timeline[period.value])
 const tot = computed(() => props.timeline.totals[period.value])
@@ -30,10 +30,10 @@ const span = computed(() => (period.value === 'weekly' ? '26 weeks' : '12 months
 const nf = (v) => Number(v || 0).toLocaleString('en-IN')
 const columns = computed(() => rows.value.map((r) => ({ key: r.key, label: r.label, title: r.title, partial: r.partial, segments: [
   { key: 'sip', label: 'New SIPs', tone: 'dark', value: r.sipNewCount },
-  { key: 'lumpsum', label: 'Lumpsum / fixed income', tone: 'mid', value: r.lumpsumCount },
+  { key: 'lumpsum', label: 'Lumpsum and fixed income', tone: 'mid', value: r.lumpsumCount },
   { key: 'redemption', label: 'Redemptions', tone: 'crit', value: r.redemptionCount },
 ] })))
-const legend = [{ label: 'New SIPs', tone: 'dark' }, { label: 'Lumpsum / fixed income', tone: 'mid' }, { label: 'Redemptions', tone: 'crit' }]
+const legend = [{ label: 'New SIPs', tone: 'dark' }, { label: 'Lumpsum and fixed income', tone: 'mid' }, { label: 'Redemptions', tone: 'crit' }]
 const labels = computed(() => rows.value.map((r, i, a) => (period.value === 'weekly' && i !== a.length - 1 && (i % 4 || i >= a.length - 2) ? '' : r.label)))
 const titles = computed(() => rows.value.map((r) => r.title))
 const clientLines = computed(() => [
@@ -59,7 +59,7 @@ const rupees = (v) => money(v)
     <!-- the period in numbers -->
     <div class="mb-4 grid grid-cols-2 gap-2 text-sm sm:grid-cols-3 xl:grid-cols-6" data-testid="timeline-totals">
       <div v-if="cadence" class="rounded-4 bg-surface-gray-1 px-3 py-2" data-testid="timeline-cadence">
-        <div class="flex items-center gap-1 text-xs text-ink-gray-5">Investing cadence<Tooltip text="In how many of the last 12 complete months the BA’s clients made a new purchase (a new SIP or a lumpsum / fixed income purchase; SIP renewals and redemptions do not count). 9–12 months: Regular · 4–8: Occasional · 1–3: Sporadic."><span class="lucide-info size-3" /></Tooltip></div>
+        <div class="flex items-center gap-1 text-xs text-ink-gray-5">Investing cadence<Tooltip text="In how many of the last 12 complete months the BA’s clients made a new purchase (a new SIP or a lumpsum or fixed income purchase; SIP renewals and redemptions do not count). 9–12 months: Regular · 4–8: Occasional · 1–3: Sporadic."><span class="lucide-info size-3" /></Tooltip></div>
         <div class="truncate" :title="`${cadence.months} of 12 months · ${cadence.perMonth} new purchases a month on average`"><span class="font-medium" :class="CADENCE_TONE[cadence.label]">{{ cadence.label }}</span> <span class="text-xs text-ink-gray-5">· {{ cadence.months }}/12 months · {{ cadence.perMonth }}/month</span></div>
       </div>
       <div class="rounded-4 bg-surface-gray-1 px-3 py-2"><div class="text-xs text-ink-gray-5">Money in · {{ span }}</div><div class="tabular text-ink-gray-9" :title="inr(tot.inflow)">{{ rupees(tot.inflow) }}</div></div>

@@ -21,7 +21,6 @@ const SWITCH_GROUPS = [
   { key: 'wa', label: 'WhatsApp Communication', keys: ['wa_template', 'wa_custom', 'wa_document'] },
   { key: 'em', label: 'Email Communication', keys: ['email_template', 'email_custom'] },
   { key: 'rec', label: 'Records', keys: ['create_prospect', 'play_recordings'] },
-  { key: 'meet', label: 'Meets', keys: ['create_meet', 'bulk_invites'] },
   { key: 'lndm', label: 'L&D Management', keys: ['lnd_manage'] },
 ]
 const off = computed(() => props.readonly || !props.switches.dms)

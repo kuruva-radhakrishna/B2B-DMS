@@ -11,7 +11,7 @@ const DIR = path.dirname(fileURLToPath(import.meta.url))
 const FILE = path.join(dataDirOf('tp-sim'), 'tp-db.json')
 const DAY = 86400000
 const PAN_RE = /^[A-Z]{5}[0-9]{4}[A-Z]$/
-const CID_RE = /^BA\d{6}$/
+const CID_RE = /^BA\d{5}$/
 const digits = (v) => String(v || '').replace(/\D/g, '').slice(-10)
 
 function freshDb() {
@@ -72,7 +72,7 @@ function register({ name, pan, mobile, platformFamilyId, advisorMhfId, selfRegis
   const p = String(pan || '').trim().toUpperCase()
   if (!PAN_RE.test(p)) throw Object.assign(new Error('PAN format must be AAAAA9999A.'), { status: 400 })
   if (db.clients.some((c) => c.pan === p)) throw Object.assign(new Error('This PAN is already registered on the platform.'), { status: 400 })
-  const cid = 'BA' + String(++db.cidSeq).padStart(6, '0')
+  const cid = 'BA' + (++db.cidSeq)
   const registeredAt = Date.now()
   const c = { cid, pan: p, name: String(name || '').trim() || 'Unnamed', mobiles: mobile ? [digits(mobile)] : [], platformFamilyId: platformFamilyId || 'PF-' + (30100 + db.cidSeq), advisorMhfId: advisorMhfId || null, registeredAt, selfRegistered: !!selfRegistered }
   db.clients.push(c)

@@ -6,18 +6,23 @@ const DAY = 86400000
 const MIN = 60000
 
 // ---------------------------------------------------------------- words (§2)
-// B2B_07 §1.3 / MEET-002: a meet's audience is ONE server's people, never both. A meet belongs to the site that created it.
+// product owner 31 Dec 2026 (replaces B2B_07 MEET-002 "one site only"): a meet is for unregistered BAs, registered BAs or both,
+// whichever site creates it. Only registered people are called BAs; unregistered ones are clients. It appears on each site its audience reaches: both = both sites, registered = Registered B2B only.
 export const AUDIENCES = [
-  { value: 'unregistered', label: 'Unregistered BAs' },
-  { value: 'registered', label: 'Registered BAs' },
+  { value: 'unregistered', label: 'Unregistered clients', note: 'Shows on Prospect B2B only' },
+  { value: 'registered', label: 'Registered BAs', note: 'Shows on Registered B2B only' },
+  { value: 'both', label: 'Both', note: 'Shows on Prospect B2B and Registered B2B' },
 ]
-export const audienceLabel = (a) => AUDIENCES.find((x) => x.value === audienceOf(a))?.label || a || ''
+export const audienceLabel = (a) => (audienceOf(a) === 'both' ? 'Unregistered clients and registered BAs' : AUDIENCES.find((x) => x.value === audienceOf(a))?.label || a || '')
+export const audienceNote = (a) => AUDIENCES.find((x) => x.value === audienceOf(a))?.note || ''
 /** The audience of the meets a website ('prospect' = Prospect B2B | 'investor' = Registered B2B) creates. */
 export const audienceOfSite = (site) => (site === 'investor' ? 'registered' : 'unregistered')
 /** Old stored values: prospects -> unregistered, investors -> registered, b2c -> the creating site's value. */
 export const audienceOf = (a, createdSite) => (a === 'prospects' ? 'unregistered' : a === 'investors' ? 'registered' : a === 'b2c' ? audienceOfSite(createdSite) : a)
-/** Does a meet with this audience reach the records of this website ('prospect' | 'investor')? Only the site that owns it. */
-export const audienceHasSite = (audience, site) => audienceOf(audience, site) === audienceOfSite(site)
+/** Does a meet with this audience reach the records of this website ('prospect' | 'investor')? */
+export const audienceHasSite = (audience, site) => { const a = audienceOf(audience, site); return a === 'both' || a === audienceOfSite(site) }
+/** The websites a meet with this audience shows on. */
+export const audienceSites = (audience) => ['prospect', 'investor'].filter((s) => audienceHasSite(audience, s))
 /** B2B_07 §9.2 (X06 MEET_CALL_RESPONSE): the response a person gives on a call about a meet. Asked in the call-log pop-up when the outcome is "Bulk meet". */
 export const MEET_CALL_RESPONSE = Object.freeze({ attend: 'Will attend', callback: 'Call back later', notInterested: 'Not interested in this meet', already: 'Already registered' })
 export const MEET_CALL_RESPONSES = Object.values(MEET_CALL_RESPONSE)
@@ -48,7 +53,7 @@ export const BULK_DEFAULTS = Object.freeze({
 })
 export const bulkSettingsOf = (stored) => ({ ...BULK_DEFAULTS, ...(stored || {}) })
 export const BULK_LIMITS = Object.freeze({ fullPct: [2, 100], partialPct: [1, 99], lateMinutes: [1, 60], followUpDays: [1, 10], outcomeDays: [1, 180], isReminderDays: [1, 10], clientReminderMinutesBefore: [15, 2880], thankYouLateMarkDays: [1, 7] })
-const SETTING_LABELS = { fullPct: 'Full from', partialPct: 'Partial from', lateMinutes: 'Late / early threshold', followUpDays: 'Follow-up window', outcomeDays: 'Outcome window', isReminderDays: 'RM reminder', clientReminderMinutesBefore: 'Client reminder', thankYouLateMarkDays: 'Thank-you after marking' }
+const SETTING_LABELS = { fullPct: 'Full from', partialPct: 'Partial from', lateMinutes: 'Late and early threshold', followUpDays: 'Follow-up window', outcomeDays: 'Outcome window', isReminderDays: 'RM reminder', clientReminderMinutesBefore: 'Client reminder', thankYouLateMarkDays: 'Thank-you after marking' }
 export function bulkSettingsProblems(s) {
   const out = []
   for (const [k, [lo, hi]] of Object.entries(BULK_LIMITS)) { const v = Number(s[k]); if (!Number.isFinite(v) || v < lo || v > hi) out.push(`${SETTING_LABELS[k]} must be between ${lo} and ${hi}.`) }

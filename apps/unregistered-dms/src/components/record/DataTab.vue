@@ -105,7 +105,7 @@ function sensitiveChanges() {
       if (!orig && r[valKey]) ch.push({ memberKey: o.key, memberName: mName, section: sec, rowId: r.id, label: `${lbl}${r.type ? ` (${r.type})` : ''}`, old: '', new: r[valKey], kind: 'add', cat, row: r })
       else if (orig && !orig.pendingAdd && orig[valKey] !== r[valKey]) ch.push({ memberKey: o.key, memberName: mName, section: sec, rowId: r.id, label: `${lbl}${r.type ? ` (${r.type})` : ''}`, old: orig[valKey], new: r[valKey], kind: 'modify', cat })
     }
-    for (const id of marked.value[rowsKey]) { const orig = o[rowsKey].find((x) => x.id === id); if (orig) ch.push({ memberKey: o.key, memberName: mName, section: sec, rowId: id, label: `${lbl}${orig.type ? ` (${orig.type})` : ''}`, old: orig[valKey], new: '', kind: 'delete', cat: 'Delete Mobile/Email' }) }
+    for (const id of marked.value[rowsKey]) { const orig = o[rowsKey].find((x) => x.id === id); if (orig) ch.push({ memberKey: o.key, memberName: mName, section: sec, rowId: id, label: `${lbl}${orig.type ? ` (${orig.type})` : ''}`, old: orig[valKey], new: '', kind: 'delete', cat: 'Delete Mobile or Email' }) }
   }
   return ch
 }
@@ -342,7 +342,7 @@ function jumpTo(key) {
 const KIND_TERMS = {
   identity: ['First name', 'Last name', 'Gender', 'Date of birth', 'Language', 'Relationship', 'Blood group'],
   product: ['Mutual Funds', 'Insurance', 'Bonds', 'Fixed Deposit', 'PMS', 'AIF', 'Stocks'],
-  profile: ['Profession', 'Priority / Rating', 'Experience', 'Practice Type', 'Practice AUM', 'No. of Clients', 'Client Segment', 'Broker', 'Platforms', 'Pain Point', 'Product Gaps', 'Next Actions', 'Meeting Remarks'],
+  profile: ['Profession', 'Rating', 'Experience', 'Practice Type', 'Practice AUM', 'No. of Clients', 'Client Segment', 'Broker', 'Platforms', 'Pain Point', 'Product Gaps', 'Next Actions', 'Meeting Remarks'],
   contact: ['Mobile', 'Phone', 'WhatsApp'], email: ['Email'], address: ['Address', 'City', 'State', 'Pincode'],
   summary: ['Income', 'Expenses', 'Can invest'],
 }
@@ -514,7 +514,7 @@ const fieldShown = (f, vals) => (typeof f.showIf === 'function' ? f.showIf(vals)
         <!-- Money summary: worked out from Incomes, Monthly Expenses and Loan/EMI; nothing stored -->
         <div v-else-if="s.kind === 'summary'" data-testid="money-summary">
           <dl class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div v-for="x in [['Monthly income', money.income, 'from Incomes'], ['Expenses', money.expenses, 'Monthly Expenses'], ['EMIs', money.emis, 'Loan/EMI'], ['Left each month', money.left, '']]" :key="x[0]" class="rounded-4 bg-surface-gray-1 px-3 py-2">
+            <div v-for="x in [['Monthly income', money.income, 'from Incomes'], ['Expenses', money.expenses, 'Monthly Expenses'], ['EMIs', money.emis, 'Loans and EMIs'], ['Left each month', money.left, '']]" :key="x[0]" class="rounded-4 bg-surface-gray-1 px-3 py-2">
               <dt class="text-xs text-ink-gray-6">{{ x[0] }}</dt>
               <dd class="text-lg font-medium tabular-nums" :class="x[0] === 'Left each month' && money.hasIncome && money.left < 0 ? 'text-ink-red-7' : 'text-ink-gray-9'">{{ x[0] === 'Left each month' && !money.hasIncome ? '—' : inr(x[0] === 'Left each month' ? Math.abs(money.left) : x[1]) }}</dd>
               <dd v-if="x[2]" class="text-2xs text-ink-gray-5">{{ x[2] }}</dd>
@@ -522,7 +522,7 @@ const fieldShown = (f, vals) => (typeof f.showIf === 'function' ? f.showIf(vals)
           </dl>
           <p v-if="money.hasIncome && money.left < 0" class="mt-2 text-sm text-ink-red-7" data-testid="money-negative">Spending more than income by {{ inr(-money.left) }} a month.</p>
           <p v-if="money.missing.length" class="mt-2 text-sm text-ink-gray-6" data-testid="money-missing">Add {{ money.missing.join(' and ') }} to see what's left each month.</p>
-          <p v-else-if="money.hasIncome && money.left >= 0" class="mt-2 text-xs text-ink-gray-5">What the BA could invest each month, before other goals.</p>
+          <p v-else-if="money.hasIncome && money.left >= 0" class="mt-2 text-xs text-ink-gray-5">What the client could invest each month, before other goals.</p>
         </div>
         <!-- Generic fields -->
         <div v-else-if="s.kind === 'fields'" class="grid grid-cols-1 gap-x-4 gap-y-3 min-[480px]:grid-cols-2 sm:grid-cols-3">

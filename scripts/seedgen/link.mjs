@@ -77,7 +77,7 @@ for (const o of origin) {
     const rm = ba.sourceIs; const regAt = ba.registeredAt
     const importDate = regAt - int(40, 400) * DAY; const took = regAt - int(20, 200) * DAY; const leadAt = took + Math.floor((regAt - took) / 2)
     const src = pick(SOURCES)
-    const rec = { id: `CRM-LEAD-2026-${++recSeq}`, familyId: ba.familyId, members, takeoverDate: took, lastCallAt: regAt - int(1, 20) * DAY, callStatus: 'Followup', unassignedSince: null, totalCalls: 0, source: src, importDate, movedFrom: null, movedOn: null, movedBy: null, counters: { notConnected: 0, notInterested: 0, releases: 0, poolCalls: 0 }, ownershipHistory: [{ userId: rm, from: took, to: regAt }], documents: [], createdAt: importDate, opening: { calls: int(2, 14) }, ...markerFields(o, ba) }
+    const rec = { id: `PBA${100000 + ++recSeq}`, familyId: ba.familyId, members, takeoverDate: took, lastCallAt: regAt - int(1, 20) * DAY, callStatus: 'Followup', unassignedSince: null, totalCalls: 0, source: src, importDate, movedFrom: null, movedOn: null, movedBy: null, counters: { notConnected: 0, notInterested: 0, releases: 0, poolCalls: 0 }, ownershipHistory: [{ userId: rm, from: took, to: regAt }], documents: [], createdAt: importDate, opening: { calls: int(2, 14) }, ...markerFields(o, ba) }
     rec.totalCalls = rec.opening.calls
     U.clients.push(rec)
     act(rec, importDate, 'u_admin', 'stage', `Added to the Pool (${src} import)`)

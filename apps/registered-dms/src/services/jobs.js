@@ -7,10 +7,12 @@ import { processInbox, sendAcks, pullInvestments } from './inbox'
 import { publishBusy } from './busy'
 import { rerouteDeactivatedApprovers } from './approvals'
 import { runClocks } from './lifecycle'
+import { notify } from './notify'
 import { syncCallState, releaseStaleLocks } from './calls'
-import { refreshMeets, pullMeetingData, publishDirectory, runBulkJobs, runLiveNudges } from './meetings'
+import { eventLink, refreshMeets, pullMeetingData, publishDirectory, runBulkJobs, runLiveNudges } from './meetings'
 import { runJobs as runBroadcastJobs } from './broadcasts'
 import { runLndJobs } from './lnd'
+import { runEventReminders } from '@mh/core-ui/meet/eventReminders.js'
 import { refreshValues } from './portfolio'
 import { runRenewalReminders } from './renewals'
 
@@ -35,6 +37,12 @@ export async function runDailyJobs() {
 }
 async function dailyIfDue() { if (db().jobs?.lastDailyRun !== new Date().toDateString()) await runDailyJobs() }
 
+/** N-04: the reminders chosen on events, to the person who made the event and its attendees (31 Dec 2026). */
+export function sendEventReminders(at = Date.now()) {
+  return runEventReminders({ events: db().events, users: db().users, now: at,
+    send: (to, text, e) => notify(to, 'N-04', text, eventLink(e), null, { tab: 'Events', eventId: e.id, ...(e.meeting?.meetLink ? { action: { label: 'Join', url: e.meeting.meetLink } } : {}) }) })
+}
+
 export function startBackgroundJobs() {
   every('calls', 5000, () => { releaseStaleLocks(); syncCallState() }) // CALL-009 30-minute lock; CALL-004 call log after a reload
   every('switches', 15000, refreshSwitches)
@@ -50,6 +58,7 @@ export function startBackgroundJobs() {
   every('lnd', 5000, runLndJobs, 11000) // L&D: send the learning steps that are due (quiet hours 9 AM-8 PM), re-prompts, escalations, enrolments of people who left (B2B_08)
   every('broadcasts', 3000, runBroadcastJobs, 7000) // broadcasts: send what is due (in the send window), move message statuses, replies, waiting requests
   every('renewals', 3600000, () => runRenewalReminders(), 12000) // vehicle insurance / PUC: the IS is told 15 days before (docs/DATA_TAB.md)
+  every('eventReminders', 30000, () => sendEventReminders(), 3000) // reminders chosen on events (N-04)
   every('meetPulls', 60000, pullMeetingData, 9000) // attendance and recordings after meetings; the missing-recording reminder (§6, §8)
   every('approvals', 5000, rerouteDeactivatedApprovers, 6000) // USR-009: requests waiting on a deactivated approver move on
   every('daily', 600000, dailyIfDue, 20000)

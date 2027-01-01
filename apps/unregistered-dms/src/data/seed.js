@@ -78,7 +78,7 @@ function client(stage, extra = {}) {
     for (let i = 0; i < n; i++) members.push(person(pick(FIRST), last, pick(rels), { key: 'm' + (i + 1) }))
   }
   return {
-    id: `CRM-LEAD-2026-${String(clientSeq).padStart(5, '0')}`,
+    id: `PBA${100000 + clientSeq}`,
     familyId: famId(familySeq),
     stage, members,
     poolState: 'Active', inactiveUntil: null, batchOf: null,
@@ -115,9 +115,9 @@ export function seedClients() {
   // Junk
   for (let i = 0; i < 6; i++) list.push(client('Junk', { movedFrom: pick(['Pool', 'Pool', 'Prospect', 'Lead']), movedOn: ago(int(1, 60)), movedBy: pick(['System', 'Admin']), totalCalls: int(0, 30) }))
 
-  // Demo anchor record (Figma "Mr Himanshu", CRM-LEAD-2026-00014) - Prospect of Anubhav with a group
+  // Demo anchor record (Figma "Mr Himanshu", PBA100014) - Prospect of Anubhav with a group
   const h = list.find((c) => c.stage === 'Prospect' && c.assignedTo === 'u_is1')
-  h.id = 'CRM-LEAD-2026-00014'; h.familyId = 'FAM-00014'
+  h.id = 'PBA100014'; h.familyId = 'FAM-00014'
   h.members = [
     person('Himanshu', 'Kumar', 'Primary', { gender: 'Male', language: 'Hindi', pan: 'ABKPK1234F', product: ['pi_mf_debt', 'pi_fd'] }),
     person('Anubhav', 'Kumar', 'Brother', { key: 'm1', gender: 'Male' }),
@@ -144,7 +144,7 @@ const fixedPerson = (first, last, rel, key, o = {}) => {
   return p
 }
 /** A member converted earlier: only name, Investor tag, handover ID and conversion date remain (DECISION-13, mode "remove"). */
-// cid / platformFamilyId: the investor's BA Code and platform family, as Investor DMS holds them (BA06090x / PF-2090x)
+// cid / platformFamilyId: the investor's BA Code and platform family, as Investor DMS holds them (BA6090x / PF-2090x)
 const investorStub = (first, last, key, handoverId, convertedAt, cid = null, platformFamilyId = null) => ({ key, first_name: first, middle_name: '', last_name: last, relationship: key === 'p' ? 'Primary' : '', contacts: [], emails: [], addresses: [], product: [], extra: {}, investor: { handoverId, convertedAt, status: 'Accepted', dataRemoved: true, cid, platformFamilyId } })
 function fixedClient(id, familyId, stage, members, extra = {}) {
   return {
@@ -161,45 +161,45 @@ function demoFamilies() {
   return [
     // Demo script step 2 (Figma 13365): Lead of Anubhav. Ramesh and Sunita are registered on tp-sim; Priya and Anil are not.
     // Figma shows Anil's PAN as "WXYZ0000A" (9 characters, invalid format); a valid-format fictional PAN is used instead.
-    fixedClient('CRM-LEAD-2026-00021', 'FAM-00021', 'Lead', [
+    fixedClient('PBA100021', 'FAM-00021', 'Lead', [
       fixedPerson('Ramesh', 'Kumar', 'Primary', 'p', { gender: 'Male', pan: 'ABCDE1234F', mobiles: ['9876501001'], email: 'ramesh.kumar@examplemail.in', dob: '1971-04-12', product: ['pi_mf_equity', 'pi_fd'] }),
       fixedPerson('Sunita', 'Kumar', 'Wife', 'm1', { gender: 'Female', pan: 'PQRST9876V', mobiles: ['9876501002'], dob: '1975-09-03' }),
       fixedPerson('Priya', 'Kumar', 'Daughter', 'm2', { gender: 'Female', pan: 'LMNOP4567Q', mobiles: ['9876501003'], dob: '2000-01-21' }),
       fixedPerson('Anil', 'Kumar', 'Reference', 'm3', { gender: 'Male', pan: 'WXYZA1000A', mobiles: ['9876501004'] }),
     ], { assignedTo: 'u_is1', takeoverDate: ago(60), lastCallAt: ago(3), callStatus: 'Followup', source: 'Referral' }),
     // "Different family on the platform": Mahesh and Kavita are registered in two platform families.
-    fixedClient('CRM-LEAD-2026-00022', 'FAM-00022', 'Lead', [
+    fixedClient('PBA100022', 'FAM-00022', 'Lead', [
       fixedPerson('Mahesh', 'Patil', 'Primary', 'p', { gender: 'Male', pan: 'AMPPP1111M', mobiles: ['9876502001'], language: 'Marathi' }),
       fixedPerson('Kavita', 'Patil', 'Wife', 'm1', { gender: 'Female', pan: 'KVPPP2222K', mobiles: ['9876502002'], language: 'Marathi' }),
     ], { assignedTo: 'u_is1', takeoverDate: ago(45), lastCallAt: ago(6), callStatus: 'Followup' }),
     // "Already an investor with another advisor": Suresh is mapped to Emily Davis on the platform.
-    fixedClient('CRM-LEAD-2026-00023', 'FAM-00023', 'Prospect', [
+    fixedClient('PBA100023', 'FAM-00023', 'Prospect', [
       fixedPerson('Suresh', 'Menon', 'Primary', 'p', { gender: 'Male', pan: 'SRMPM3333S', mobiles: ['9876503001'], language: 'English' }),
       fixedPerson('Asha', 'Menon', 'Mother', 'm1', { gender: 'Female', mobiles: ['9876503002'], language: 'English' }),
     ], { assignedTo: 'u_is1', takeoverDate: ago(30), lastCallAt: ago(9), callStatus: 'Followup' }),
     // Self-registration demo (DECISION-21): register ARJPR5555R on the simulator console.
-    fixedClient('CRM-LEAD-2026-00024', 'FAM-00024', 'Prospect', [
+    fixedClient('PBA100024', 'FAM-00024', 'Prospect', [
       fixedPerson('Arjun', 'Reddy', 'Primary', 'p', { gender: 'Male', pan: 'ARJPR5555R', mobiles: ['9876504001'], language: 'Telugu' }),
     ], { assignedTo: 'u_is1', takeoverDate: ago(25), lastCallAt: ago(4), callStatus: 'Followup' }),
     // Duplicate-investor case (TS-16): Vijay Rao is registered with Anubhav AND already exists in Investor DMS (migration).
-    fixedClient('CRM-LEAD-2026-00026', 'FAM-00026', 'Prospect', [
+    fixedClient('PBA100026', 'FAM-00026', 'Prospect', [
       fixedPerson('Vijay', 'Rao', 'Primary', 'p', { gender: 'Male', pan: 'VJYPR7777V', mobiles: ['9876508001'], language: 'Kannada' }),
     ], { assignedTo: 'u_is1', takeoverDate: ago(35), lastCallAt: ago(5), callStatus: 'Followup' }),
     // B2B: no family concept (P2a): Registered BAs, read-only markers (every member a dataRemoved stub; the owner is the RM who registered)
-    fixedClient('CRM-LEAD-2026-00901', 'FAM-00901', 'Registered', [
-      investorStub('Deepak', 'Shah', 'p', 'HND-20250512-0001', ago(549), 'BA060901', 'PF-20901'),
-      investorStub('Meera', 'Shah', 'm1', 'HND-20250512-0001', ago(549), 'BA060901', 'PF-20901'),
+    fixedClient('PBA100901', 'FAM-00901', 'Registered', [
+      investorStub('Deepak', 'Shah', 'p', 'HND-20250512-0001', ago(549), 'BA60901', 'PF-20901'),
+      investorStub('Meera', 'Shah', 'm1', 'HND-20250512-0001', ago(549), 'BA60901', 'PF-20901'),
     ], { assignedTo: 'u_is1', registeredAt: ago(549), registeredBy: 'u_is1', registeredFromStage: 'Lead', registeredHandoverId: 'HND-20250512-0001', platformFamilyId: 'PF-20901', convertedAt: ago(549), takeoverDate: ago(700) }),
-    fixedClient('CRM-LEAD-2026-00902', 'FAM-00902', 'Registered', [
-      investorStub('Lakshmi', 'Iyer', 'p', 'HND-20260315-0002', ago(242), 'BA060902', 'PF-20902'),
-      investorStub('Karthik', 'Iyer', 'm1', 'HND-20260315-0002', ago(242), 'BA060902', 'PF-20902'),
+    fixedClient('PBA100902', 'FAM-00902', 'Registered', [
+      investorStub('Lakshmi', 'Iyer', 'p', 'HND-20260315-0002', ago(242), 'BA60902', 'PF-20902'),
+      investorStub('Karthik', 'Iyer', 'm1', 'HND-20260315-0002', ago(242), 'BA60902', 'PF-20902'),
     ], { assignedTo: 'u_is2', registeredAt: ago(242), registeredBy: 'u_is2', registeredFromStage: 'Prospect', registeredHandoverId: 'HND-20260315-0002', platformFamilyId: 'PF-20902', convertedAt: ago(242), takeoverDate: ago(400) }),
-    fixedClient('CRM-LEAD-2026-00903', 'FAM-00903', 'Registered', [
-      investorStub('Harish', 'Bose', 'p', 'HND-20241104-0003', ago(740), 'BA060903', 'PF-20903'),
-      investorStub('Ritu', 'Bose', 'm1', 'HND-20241104-0003', ago(740), 'BA060903', 'PF-20903'),
+    fixedClient('PBA100903', 'FAM-00903', 'Registered', [
+      investorStub('Harish', 'Bose', 'p', 'HND-20241104-0003', ago(740), 'BA60903', 'PF-20903'),
+      investorStub('Ritu', 'Bose', 'm1', 'HND-20241104-0003', ago(740), 'BA60903', 'PF-20903'),
     ], { assignedTo: 'u_is4', registeredAt: ago(740), registeredBy: 'u_is4', registeredFromStage: 'Lead', registeredHandoverId: 'HND-20241104-0003', platformFamilyId: 'PF-20903', convertedAt: ago(740), takeoverDate: ago(900) }),
     // A Pool record: a Registered marker keeps no numbers, so Pool duplicate checks go through the F3 Yes/No number check.
-    fixedClient('CRM-LEAD-2026-00025', 'FAM-00025', 'Pool', [
+    fixedClient('PBA100025', 'FAM-00025', 'Pool', [
       fixedPerson('Vinod', 'Shah', 'Primary', 'p', { gender: 'Male', mobiles: ['9876505002'], language: 'Gujarati' }),
     ], { source: 'Walk-in' }),
   ]
@@ -290,12 +290,12 @@ export function seedImports() {
 
 /** One pending data-change request on the Figma anchor record (Fig 26227): TL approved, VP pending. */
 export function seedApprovals(clients) {
-  const h = clients.find((c) => c.id === 'CRM-LEAD-2026-00014')
+  const h = clients.find((c) => c.id === 'PBA100014')
   const m = h.members[0]
   const newRow = { id: 'c9100', type: 'Office', mobile: '7890654399', is_whatsapp: false, pendingAdd: true, reqId: 'APR-1' }
   m.contacts.push(newRow)
   return [{
-    id: 'APR-1', clientId: h.id, category: 'Name', categories: ['Name', 'Mobile', 'Delete Mobile/Email'],
+    id: 'APR-1', clientId: h.id, category: 'Name', categories: ['Name', 'Mobile', 'Delete Mobile or Email'],
     changes: [
       { memberKey: 'p', memberName: 'Himanshu Kumar', section: 'identity', field: 'first_name', label: 'First Name', old: 'Himanshu', new: 'Himansh', kind: 'modify' },
       { memberKey: 'p', memberName: 'Himanshu Kumar', section: 'contact', rowId: 'c9100', label: 'Mobile No. (Office)', old: '', new: '7890654399', kind: 'add' },
@@ -314,7 +314,7 @@ export function seedApprovals(clients) {
 
 export function seedNotifications() {
   return [
-    { id: 'N-s1', to: 'u_vp', code: 'N-23', text: "John Smith requested a change to Himanshu Kumar's record under Himanshu Kumar. Review before it goes live.", link: { path: '/record/CRM-LEAD-2026-00014', query: { tab: 'data' } }, filterIds: null, at: ago(0, 2), read: false, tab: 'All' },
+    { id: 'N-s1', to: 'u_vp', code: 'N-23', text: "John Smith requested a change to Himanshu Kumar's record under Himanshu Kumar. Review before it goes live.", link: { path: '/record/PBA100014', query: { tab: 'data' } }, filterIds: null, at: ago(0, 2), read: false, tab: 'All' },
     { id: 'N-s2', to: 'u_is1', code: 'N-05', text: 'David Miller assigned you a task: Check all renewals for this month. Due in 3 days.', link: { path: '/tasks' }, filterIds: null, at: ago(1), read: false, tab: 'All' },
   ]
 }

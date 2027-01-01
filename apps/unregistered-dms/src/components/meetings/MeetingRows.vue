@@ -101,7 +101,7 @@ const participants = computed(() => {
     else if (c) { text = 'Not confirmed yet: which guest is the client?'; off = true }
     else if (manual.value === false) { text = "Didn't join"; off = true }
     else text = inPerson ? 'In person' : 'No attendance from Google Meet'
-    const badge = !c || c.joined === false ? null : c.match === 'email' ? { text: 'Verified match', tone: 'green', title: 'Joined with the email on the DMS record' } : c.match === 'phone' ? { text: 'Verified match', tone: 'green', title: "The dial-in number matches the BA's mobile" } : c.match === 'remembered' ? { text: 'Known from an earlier meeting', tone: 'green' } : c.joined === true ? { text: 'Confirmed by the RM', tone: 'gray' } : null
+    const badge = !c || c.joined === false ? null : c.match === 'email' ? { text: 'Verified match', tone: 'green', title: 'Joined with the email on the DMS record' } : c.match === 'phone' ? { text: 'Verified match', tone: 'green', title: "The dial-in number matches the client's mobile" } : c.match === 'remembered' ? { text: 'Known from an earlier meeting', tone: 'green' } : c.joined === true ? { text: 'Confirmed by the RM', tone: 'gray' } : null
     const sync = (one.value?.contactSync || [])[0]
     list.push({ key: 'client', name, role: 'Client', text, off, badge, sessions: c?.joined === true ? c.sessions || [] : [], sync: sync?.email ? sync : null })
   }
@@ -122,8 +122,8 @@ function answer(v) { const r = setClientJoined(props.event, v); if (!r.ok) toast
 function clientYes(v, key) {
   const r = confirmClientJoined(props.event, v, key); if (!r.ok) return toast.error(r.message)
   const s = r.emailSaved
-  if (s === 'added') toast.success("Their email was added to the BA's emails and saved to Google Contacts")
-  else if (s === 'pending') toast.success("Their email was sent for approval to add to the BA's emails, and saved to Google Contacts")
+  if (s === 'added') toast.success("Their email was added to the client's emails and saved to Google Contacts")
+  else if (s === 'pending') toast.success("Their email was sent for approval to add to the client's emails, and saved to Google Contacts")
   else if (s && s.startsWith('blocked')) toast.error(`Confirmed. The email couldn't be added: ${s.slice(9)}`)
 }
 const joinedText = computed(() => {

@@ -13,7 +13,7 @@ const BASE = 'http://127.0.0.1:5176'
 const txt = async (sel) => (await page.locator(sel).first().innerText().catch(() => '(none)')).replace(/\s+/g, ' ').trim()
 await page.goto(BASE + '/#/login', { timeout: 300000 }); await page.waitForSelector('input[autocomplete=username]', { timeout: 300000 })
 await page.fill('input[autocomplete=username]', 'MHF500001'); await page.click('button[type=submit]'); await page.waitForSelector('nav a', { timeout: 300000 })
-const ids = process.argv.slice(2).length ? process.argv.slice(2) : ['BA071308']
+const ids = process.argv.slice(2).length ? process.argv.slice(2) : ['BA71308']
 for (const id of ids) {
   await page.goto(BASE + `/#/record/${id}?tab=portfolio`); await page.waitForSelector('[data-testid=portfolio-kpis], [data-testid=portfolio-empty], [data-testid=portfolio-unknown]', { timeout: 60000 }).catch(() => {})
   await page.waitForTimeout(1500)

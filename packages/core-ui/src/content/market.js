@@ -56,7 +56,7 @@ export function pricesTable(sections = [['Index', ['Sensex', 'NIFTY 50']]]) {
 }
 export function flowsTable() {
   return {
-    title: 'FII / DII trading activity on NSE, BSE and MSEI · capital market segment (Rs crore)', note: '', firstLabel: 'Date',
+    title: 'FII and DII trading activity on NSE, BSE and MSEI · capital market segment (Rs crore)', note: '', firstLabel: 'Date',
     columns: [
       { key: 'fb', label: 'Gross purchase', group: 'FII', type: 'num' }, { key: 'fs', label: 'Gross sales', group: 'FII', type: 'num' }, { key: 'fn', label: 'Net', group: 'FII', type: 'diff', of: ['fb', 'fs'] },
       { key: 'db', label: 'Gross purchase', group: 'DII', type: 'num' }, { key: 'ds', label: 'Gross sales', group: 'DII', type: 'num' }, { key: 'dn', label: 'Net', group: 'DII', type: 'diff', of: ['db', 'ds'] },

@@ -59,7 +59,7 @@ onBeforeUnmount(() => clearInterval(poll))
 // ---------------------------------------------------------------- tabs: always the same names and order (30 Dec 2026)
 const TABS = computed(() => [
   { value: 'overview', label: 'Overview' },
-  ...(meet.value && meet.value.status !== 'cancelled' ? [{ value: 'people', label: 'People' }] : []),
+  ...(meet.value && meet.value.status !== 'cancelled' ? [{ value: 'people', label: 'Clients' }] : []),
   ...(admin.value ? [{ value: 'messages', label: 'Messages' }] : []),
   { value: 'recording', label: 'Recording', disabled: !ended.value, hint: 'Available after the meet' },
 ])
@@ -304,7 +304,7 @@ const templatesUsed = computed(() => [meet.value?.messages?.waTemplatePersonal, 
         <!-- after the meet: people funnel, time in the meet, whole meeting -->
         <template v-else>
           <div>
-            <h2 class="mb-2 text-base font-semibold text-ink-gray-8">People</h2>
+            <h2 class="mb-2 text-base font-semibold text-ink-gray-8">Clients</h2>
             <div class="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="meet-funnel">
               <div v-for="st in steps" :key="st.key" class="rounded-8 border border-outline-gray-2 px-3 py-2.5">
                 <div class="text-sm text-ink-gray-6">{{ st.label }}</div>
@@ -337,8 +337,8 @@ const templatesUsed = computed(() => [meet.value?.messages?.waTemplatePersonal, 
             </div>
           </div>
         </template>
-        <!-- by team (A–Z), numbers only, no ranking -->
-        <div v-if="role !== 'IS'">
+        <!-- by team (A–Z), numbers only, no ranking; hidden while nobody is in view (31 Dec 2026: no empty headers) -->
+        <div v-if="role !== 'IS' && teams.length">
           <div class="mb-2 flex items-baseline justify-between gap-3">
             <h2 class="text-base font-semibold text-ink-gray-8">{{ byTeam ? 'By team' : 'By person' }} <span class="text-sm font-normal text-ink-gray-6">A–Z</span></h2>
             <div v-if="role === 'Admin' || role === 'VP' || role === 'President'" class="flex gap-1 text-sm">
@@ -355,7 +355,6 @@ const templatesUsed = computed(() => [meet.value?.messages?.waTemplatePersonal, 
                   <td v-for="c in teamCols" :key="c[0]" class="px-3 py-2 text-right tabular-nums"><button type="button" class="text-ink-gray-9 enabled:hover:underline" :class="c[0] === 'failed' && c[2](r).n && 'text-ink-red-7'" :disabled="!c[2](r).n" @click="open(c[2](r).ids, `${r.name} · ${c[1]}`)">{{ c[2](r).n }}</button></td>
                   <td v-if="ended" class="px-3 py-2 text-right tabular-nums text-ink-gray-8">{{ r.quality.avgMinutes ?? '–' }}</td>
                 </tr>
-                <tr v-if="!teams.length"><td :colspan="teamCols.length + 2" class="px-3 py-3 text-ink-gray-6">Nobody in view is registered yet.</td></tr>
               </tbody>
             </table>
           </div>
@@ -376,7 +375,7 @@ const templatesUsed = computed(() => [meet.value?.messages?.waTemplatePersonal, 
           <p v-if="!meet.schedule?.length" class="text-sm text-ink-gray-6">No messages or reminders are set for this meet.</p>
           <template v-else>
             <ScheduleEditor :schedule="sched" :start="meet.start" :duration="meet.duration" :meet="meet" :readonly="!manage || meet.status !== 'scheduled'" :status-of="(i) => scheduleStatus(meet, i)" @open="(x) => open(x.ids, x.label)" />
-            <p class="mt-1 text-xs text-ink-gray-6">Items whose time has come are locked. Counts open the People tab.</p>
+            <p class="mt-1 text-xs text-ink-gray-6">Items whose time has come are locked. Counts open the Clients tab.</p>
           </template>
         </div>
         <div>

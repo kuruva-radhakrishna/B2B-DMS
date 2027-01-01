@@ -148,7 +148,7 @@ async function confirmHandover(w) {
               <tr><td class="py-1.5 text-ink-gray-6">Pool batch (released at confirm)</td><td class="text-right tabular">{{ wz.h.poolBatch }}</td></tr>
             </tbody>
           </table>
-          <p v-if="wz.h.pendingReg" class="rounded-4 bg-surface-red-1 px-3 py-2 text-sm text-ink-red-7" data-testid="handover-pending-reg">{{ wz.h.pendingReg }} records are awaiting registration. Resolve them on the Exceptions page first.</p>
+          <p v-if="wz.h.pendingReg" class="rounded-4 bg-surface-red-1 px-3 py-2 text-sm text-ink-red-7" data-testid="handover-pending-reg">{{ wz.h.pendingReg }} records are awaiting registration. Wait for Registered B2B to accept them. If one has failed, open the client on Prospect B2B and use Retry or Revert.</p>
           <p v-if="!holdsAnything(wz)" class="text-sm text-ink-gray-6">This person holds no Prospects, Leads or BAs, so no allocation is needed.</p>
         </template>
 

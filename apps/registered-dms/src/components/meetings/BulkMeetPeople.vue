@@ -149,20 +149,21 @@ const emptyText = computed(() => (filter.value ? 'Nobody matches this filter.' :
       </ul>
       <div class="dms-scroll hidden min-h-0 flex-1 overflow-auto border-t border-outline-gray-1 sm:block">
         <table class="w-full min-w-[760px] text-sm" data-testid="bulk-people-table">
-          <thead class="sticky top-0 z-[1] bg-surface-base text-left text-sm text-ink-gray-6">
+          <thead v-if="people.length" class="sticky top-0 z-[1] bg-surface-base text-left text-sm text-ink-gray-6">
             <tr v-if="ended" class="border-b border-outline-gray-1">
-              <th class="px-5 py-2 font-normal">BA</th><th class="px-3 py-2 font-normal">Attendance</th>
-              <th class="px-3 py-2 font-normal">Reason</th><th class="px-3 py-2 font-normal">Calls during the meet</th><th v-if="sup" class="px-3 py-2 font-normal">Owner</th>
+              <th class="px-5 py-2 font-normal">BA</th><th class="px-3 py-2 font-normal">Stage</th><th class="px-3 py-2 font-normal">Attendance</th>
+              <th class="px-3 py-2 font-normal">Reason</th><th class="px-3 py-2 font-normal">Calls during the meet</th><th v-if="sup" class="w-40 px-3 py-2 font-normal">Assigned to</th>
             </tr>
             <tr v-else class="border-b border-outline-gray-1">
-              <th class="px-5 py-2 font-normal">BA</th><th class="px-3 py-2 font-normal">Registration</th>
-              <th class="px-3 py-2 font-normal">Link</th><th class="px-3 py-2 font-normal">Last response</th><th class="px-3 py-2 font-normal">Next step</th><th v-if="sup" class="px-3 py-2 font-normal">Owner</th>
+              <th class="px-5 py-2 font-normal">BA</th><th class="px-3 py-2 font-normal">Stage</th><th class="px-3 py-2 font-normal">Registration</th>
+              <th class="px-3 py-2 font-normal">Link</th><th class="px-3 py-2 font-normal">Last response</th><th class="px-3 py-2 font-normal">Next step</th><th v-if="sup" class="w-40 px-3 py-2 font-normal">Assigned to</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="x in people" :key="x.key" class="cursor-pointer border-b border-outline-gray-1 hover:bg-surface-gray-1" :data-testid="`bulk-person-${x.inviteId || x.key}`" :data-state="x.state" :data-client="x.clientId" @click="openPerson(x)">
               <!-- each person as a client of their own: name and client ID, not how they relate to the primary -->
-              <td class="max-w-[16rem] px-5 py-2"><span class="block truncate text-ink-gray-9" :title="x.name">{{ x.name }}</span><span class="block truncate text-xs tabular-nums text-ink-gray-5">{{ x.clientId }} · {{ stageLabel(x.stage) }}</span></td>
+              <td class="max-w-[16rem] px-5 py-2"><span class="block truncate text-ink-gray-9" :title="x.name">{{ x.name }}</span><span class="block truncate text-xs tabular-nums text-ink-gray-5">{{ x.clientId }}</span></td>
+              <td class="whitespace-nowrap px-3 py-2 text-ink-gray-7" data-testid="bulk-person-stage">{{ stageLabel(x.stage) }}</td>
               <template v-if="ended">
                 <td class="max-w-[18rem] px-3 py-2"><span class="flex min-w-0 items-center gap-2"><span v-if="preparing(x)" class="text-ink-gray-5" data-testid="bulk-person-att">Preparing…</span><MeetStatusPill v-else :text="BADGE[x.state][0]" :tone="BADGE[x.state][1]" data-testid="bulk-person-att" />
                   <Tooltip v-if="x.state === 'present' && x.sessions?.length" :text="trailOf(x)"><span class="relative block h-1.5 w-24 shrink-0 overflow-hidden rounded-full bg-surface-gray-3" role="img" :aria-label="trailOf(x)" data-testid="bulk-person-bar"><span v-for="(g, i) in barOf(x)" :key="i" class="absolute inset-y-0 rounded-full bg-surface-green-5" :style="{ left: `${g.left}%`, width: `${g.width}%` }" /></span></Tooltip>
@@ -179,9 +180,9 @@ const emptyText = computed(() => (filter.value ? 'Nobody matches this filter.' :
                 <td class="max-w-[14rem] px-3 py-2" data-testid="bulk-person-response"><span v-if="responseText(x)" class="block truncate" :class="x.callbackDue ? 'text-ink-red-7' : 'text-ink-gray-8'" :title="responseText(x)">{{ responseText(x) }}</span><span v-else class="text-ink-gray-4">–</span></td>
                 <td class="whitespace-nowrap px-3 py-2"><Button v-if="x.next" size="sm" :icon-left="NEXT_ICON[x.next.label]" :label="x.next.label" :data-testid="`bulk-person-next-${x.inviteId || x.key}`" @click.stop="openStep(x)" /><Button v-else-if="canResend(x)" size="sm" variant="ghost" icon-left="lucide-send" label="Send again" :data-testid="`bulk-person-resend-${x.inviteId || x.key}`" @click.stop="openStep(x)" /></td>
               </template>
-              <td v-if="sup" class="max-w-[14rem] px-3 py-2"><span v-if="!x.owner" class="text-ink-gray-5">Not assigned</span><div v-else class="flex min-w-0 gap-1" :title="withId(x)"><span class="truncate text-ink-gray-7">{{ x.ownerName }}</span><span v-if="empId(x.owner)" class="shrink-0 tabular-nums text-ink-gray-5" data-testid="bulk-owner-id">{{ empId(x.owner) }}</span></div></td>
+              <td v-if="sup" class="w-40 max-w-[10rem] px-3 py-2"><span v-if="!x.owner" class="text-ink-gray-5">Not assigned</span><div v-else class="min-w-0" :title="withId(x)"><span class="block truncate text-ink-gray-7">{{ x.ownerName }}</span><span v-if="empId(x.owner)" class="block text-xs tabular-nums text-ink-gray-5" data-testid="bulk-owner-id">{{ empId(x.owner) }}</span></div></td>
             </tr>
-            <tr v-if="!people.length"><td :colspan="sup ? 6 : 5" class="px-4 py-10 text-center text-ink-gray-6">{{ emptyText }}</td></tr>
+            <tr v-if="!people.length"><td :colspan="sup ? 7 : 6" class="px-4 py-10 text-center text-ink-gray-6">{{ emptyText }}</td></tr>
           </tbody>
         </table>
       </div>

@@ -13,7 +13,7 @@ const PROSPECT_SENDS = [
 ]
 const SENDS = [ // [days ago, hour, minute, product, template, values]
   [9, 11, 0, 'NCD', 'ncd_new_issue', { issuer: 'Shriram Finance', coupon: '9.25', close_date: '31 Dec 2026' }],
-  [4, 11, 0, 'MF Equity/Hybrid', 'sip_topup_dec', { fund: 'Money Honey Flexi Cap', amount: '₹2,000 a month' }],
+  [4, 11, 0, 'MF Equity and Hybrid', 'sip_topup_dec', { fund: 'Money Honey Flexi Cap', amount: '₹2,000 a month' }],
   [4, 15, 0, 'NCD', 'ncd_new_issue', { issuer: 'Muthoot Fincorp', coupon: '9.6', close_date: '15 Jan 2027' }],
 ]
 
@@ -23,7 +23,7 @@ const SENDS = [ // [days ago, hour, minute, product, template, values]
  * position, not by the generator's random numbers, so the rest of the seed stays as it was.
  */
 export function prospectOptIns({ S, LND, setTime, now }) {
-  const PRODUCTS = ['NCD', 'RBI Bond', 'NCD', 'FD', 'RBI Bond', 'MF Equity/Hybrid', 'NCD', 'MF Debt', 'RBI Bond', 'Capital Gain Bond', 'MF SIF', 'MF Gift City']
+  const PRODUCTS = ['NCD', 'RBI Bond', 'NCD', 'FD', 'RBI Bond', 'MF Equity and Hybrid', 'NCD', 'MF Debt', 'RBI Bond', 'Capital Gain Bond', 'MF SIF', 'MF Gift City']
   const calls = new Map()
   for (const x of S.calls) if (x.status === 'Connected' && ['Prospect', 'Lead'].includes(x.stageAtCall) && x.at < now - 3600000) (calls.get(x.clientId) || calls.set(x.clientId, []).get(x.clientId)).push(x)
   const was = S.sessionUserId; const stats = { optIns: 0, optOuts: 0 }
@@ -59,7 +59,7 @@ export function sendProductUpdates({ S, BC, LND, setTime, now, site = 'investor'
   const sent = []
   // a few BAs ask for both products (from a connected call before the sends), so one a day has someone to leave out
   let both = 0
-  for (const s of site === 'investor' ? S.lndSubscriptions.filter((x) => x.product === 'MF Equity/Hybrid' && x.status === 'Subscribed') : []) {
+  for (const s of site === 'investor' ? S.lndSubscriptions.filter((x) => x.product === 'MF Equity and Hybrid' && x.status === 'Subscribed') : []) {
     const c = S.clientById(s.clientId); const call = S.calls.find((x) => x.clientId === s.clientId && x.status === 'Connected' && x.at < now - 12 * DAY)
     if (both >= 4 || !c || !call) continue
     S.sessionUserId = c.assignedTo; setTime(call.at + 600000)

@@ -50,10 +50,10 @@ const quick = [
 ]
 const columns = [
   { key: 'title', label: 'Title', width: '260px' }, { key: 'status', label: 'Status' }, { key: 'priority', label: 'Priority' }, { key: 'due', label: 'Due Date' },
-  { key: 'assignedTo', label: 'Assigned To' }, { key: 'createdBy', label: 'Created By' }, { key: 'updatedAt', label: 'Last Modified' },
+  { key: 'assignedTo', label: 'Assigned to' }, { key: 'createdBy', label: 'Created By' }, { key: 'updatedAt', label: 'Last Modified' },
 ]
-const filterFields = [{ key: 'title', label: 'Title' }, { key: 'status', label: 'Status' }, { key: 'priority', label: 'Priority' }, { key: 'assignedName', label: 'Assigned To' }, { key: 'createdByName', label: 'Created By' }]
-const sortFields = [{ key: 'due', label: 'Due Date' }, { key: 'updatedAt', label: 'Last Modified' }, { key: 'priority', label: 'Priority' }, { key: 'status', label: 'Status' }, { key: 'assignedName', label: 'Assigned To' }, { key: 'createdByName', label: 'Created By' }, { key: 'title', label: 'Title' }]
+const filterFields = [{ key: 'title', label: 'Title' }, { key: 'status', label: 'Status' }, { key: 'priority', label: 'Priority' }, { key: 'assignedName', label: 'Assigned to' }, { key: 'createdByName', label: 'Created By' }]
+const sortFields = [{ key: 'due', label: 'Due Date' }, { key: 'updatedAt', label: 'Last Modified' }, { key: 'priority', label: 'Priority' }, { key: 'status', label: 'Status' }, { key: 'assignedName', label: 'Assigned to' }, { key: 'createdByName', label: 'Created By' }, { key: 'title', label: 'Title' }]
 // Status icons per D05 §3.4
 const statusIcon = { 'To-Do': 'lucide-circle text-ink-gray-5', 'In Progress': 'lucide-circle-dot text-ink-amber-6', Completed: 'lucide-circle-check text-ink-green-6', Rejected: 'lucide-circle-slash text-ink-gray-8', Expired: 'lucide-circle-dashed text-ink-red-5' }
 const prioCls = { High: 'text-ink-red-6', Medium: 'text-ink-amber-7', Low: 'text-ink-gray-6' }

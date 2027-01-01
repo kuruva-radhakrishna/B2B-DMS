@@ -87,7 +87,7 @@ const baseColumns = computed(() => {
   if (props.stage === 'Investor') return [
     // same style as Junk / Unassigned (product owner, 14 Nov 2026): related values share a cell, and each part of a
     // cell is its own field in Filter and Sort (filterFields below)
-    { key: 'cid', label: 'BA Code' }, ...(sup ? [{ key: 'dataCode', label: 'Book Code' }] : []), { key: 'name', label: 'Name', width: '170px' }, { key: 'entityType', label: 'Entity Type / Firm', width: '170px' }, { key: 'mobile', label: 'Mobile No.' }, { key: 'language', label: 'Language' },
+    { key: 'cid', label: 'BA Code' }, ...(sup ? [{ key: 'dataCode', label: 'Book Code' }] : []), { key: 'name', label: 'Name', width: '170px' }, { key: 'entityType', label: 'Entity Type and Firm', width: '170px' }, { key: 'mobile', label: 'Mobile No.' }, { key: 'language', label: 'Language' },
     { key: 'product', label: 'Product Interest' }, { key: 'invStatus', label: 'Inv Status' }, { key: 'aum', label: 'AUM', align: 'right' },
     { key: 'netInflow', label: 'Net inflow FYTD', align: 'right' },
     { key: 'lastInvAmount', label: 'Last Transaction', width: '200px' }, { key: 'learning', label: 'Learning' },
@@ -107,7 +107,7 @@ const filterFieldsBase = computed(() => {
   if (props.stage !== 'Investor') return baseColumns.value.map((c) => ({ key: c.key === 'assignedTo' ? 'assignedName' : c.key, label: c.label }))
   const sup = isSupervisor()
   return [
-    { key: 'cid', label: 'BA Code' }, ...(sup ? [{ key: 'dataCode', label: 'Book Code' }] : []), { key: 'name', label: 'Name' }, { key: 'entityType', label: 'Entity Type' }, { key: 'firm', label: 'Firm / Trade Name' }, { key: 'arn', label: 'ARN' }, { key: 'mobile', label: 'Mobile No.' },
+    { key: 'cid', label: 'BA Code' }, ...(sup ? [{ key: 'dataCode', label: 'Book Code' }] : []), { key: 'name', label: 'Name' }, { key: 'entityType', label: 'Entity Type' }, { key: 'firm', label: 'Firm Name' }, { key: 'arn', label: 'ARN' }, { key: 'mobile', label: 'Mobile No.' },
     { key: 'language', label: 'Language' }, { key: 'cityState', label: 'City & State' }, { key: 'product', label: 'Product Interest' }, { key: 'invStatus', label: 'Inv Status' },
     ...SIGNAL_FIELDS, { key: 'netInflow', label: 'Net inflow FYTD (₹)' }, { key: 'learningDone', label: 'Learning (progress %)' }, { key: 'callStatus', label: 'Last Call Status' }, { key: 'lastCalled', label: 'Last Called' },
     { key: 'event', label: 'Upcoming Event' }, { key: 'deal', label: 'Upcoming Deal' }, { key: 'rem', label: 'Rem. Days' },

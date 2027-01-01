@@ -19,7 +19,7 @@ const users = computed(() => db.users.filter((u) => u.active && !u.disableLogin)
 function login() {
   error.value = ''
   const u = findByLogin(db.users, mhf.value)
-  if (!u) { error.value = 'Please enter valid User ID / PAN or Password'; return }
+  if (!u) { error.value = 'Please enter a valid User ID or PAN, and Password'; return }
   if (!u.active || !u.switches?.dms) { error.value = 'Your DMS access is disabled. Contact Admin.'; return }
   if (u.disableLogin) { error.value = 'Your login is disabled. Contact Admin.'; return } // UM-006
   if (!serverAllows(u, 'Registered')) { error.value = 'You do not have access to Registered B2B. Contact Admin.'; return } // server access (B2B_09 §3.4)
@@ -39,7 +39,7 @@ function login() {
       <form class="mt-8 w-full max-w-[420px] space-y-4 rounded-6 border bg-surface-base p-8 shadow-sm" @submit.prevent="login">
         <label class="flex items-center gap-3 rounded-4 bg-dms-field px-3 py-2.5">
           <span class="lucide-mail size-4 text-ink-gray-5" />
-          <input v-model="mhf" class="flex-1 border-0 bg-transparent p-0 text-base focus:ring-0" placeholder="User ID / PAN" maxlength="10" autocomplete="username" />
+          <input v-model="mhf" class="flex-1 border-0 bg-transparent p-0 text-base focus:ring-0" placeholder="User ID or PAN" maxlength="10" autocomplete="username" />
         </label>
         <label class="flex items-center gap-3 rounded-4 bg-dms-field px-3 py-2.5">
           <span class="lucide-lock size-4 text-ink-gray-5" />

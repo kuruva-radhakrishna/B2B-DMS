@@ -11,7 +11,7 @@ page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') 
 const BASE = 'http://127.0.0.1:5176'
 await page.goto(BASE + '/#/login', { timeout: 300000 }); await page.waitForSelector('input[autocomplete=username]', { timeout: 300000 })
 await page.fill('input[autocomplete=username]', 'MHF500001'); await page.click('button[type=submit]'); await page.waitForSelector('nav a', { timeout: 300000 })
-await page.goto(BASE + '/#/record/BA071308?tab=activity'); await page.waitForTimeout(4000)
+await page.goto(BASE + '/#/record/BA71308?tab=activity'); await page.waitForTimeout(4000)
 await page.locator('button:has(.lucide-layout-grid)').first().click(); await page.waitForTimeout(2000)
 console.log('status:', (await page.locator('[data-testid=ownership-status]').innerText().catch(() => 'none')).replace(/\n/g, ' ')); await page.locator('[role=dialog]').screenshot({ path: path.join(ROOT, '..', '.tmp', 'look', 'ownership-status.png') })
 console.log('dialog count', await page.locator('[role=dialog]').count())

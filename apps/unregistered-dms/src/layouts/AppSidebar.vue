@@ -83,7 +83,7 @@ const userMenu = computed(() => [
           <span class="relative shrink-0"><img src="/assets/mh-logo.png" alt="Money Honey" class="size-8" />
             <span v-if="newQuizzes" class="absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-surface-red-7 ring-2 ring-[var(--dms-sidebar)]" title="A new quiz is waiting (open this menu)" data-testid="quiz-dot" /></span>
           <div v-if="!collapsed" class="flex min-w-0 flex-1 flex-col">
-            <div class="flex items-center gap-1.5 whitespace-nowrap text-base font-medium leading-none text-ink-gray-9">{{ SITE.name }} <span class="shrink-0 rounded-1 px-1 py-0.5 text-[8px] font-semibold leading-none tracking-wider text-white" style="background: var(--dms-accent)" data-testid="site-badge">{{ SITE.badge }}</span></div>
+            <div class="flex items-center gap-1.5 whitespace-nowrap text-base font-medium leading-none text-ink-gray-9"><span data-testid="site-name">{{ SITE.name }}</span><!-- 31 Dec 2026: the name once, no badge repeating it --></div>
             <div class="mt-1 truncate text-sm leading-none text-ink-gray-7">{{ db.me?.name }} · {{ roleLabel(db.me?.role) }}</div>
           </div>
           <span v-if="!collapsed" class="lucide-chevron-down size-4 shrink-0 text-ink-gray-5" />

@@ -1,4 +1,4 @@
-// npm run dev:all - starts the six services and both websites, with labelled output and the local + LAN links.
+// npm run dev:all - starts the services and both websites, with labelled output and the local + LAN links.
 import { spawn, spawnSync } from 'node:child_process'
 import path from 'node:path'
 import os from 'node:os'
@@ -25,6 +25,7 @@ const procs = [
   { name: 'bridge', color: 33, cmd: ['services/bridge/server.mjs'] },
   { name: 'content', color: 36, cmd: ['services/content/server.mjs'] },
   { name: 'meet-sim', color: 95, cmd: ['services/meet-sim/server.mjs'] },
+  { name: 'limits', color: 90, cmd: ['services/limits/server.mjs'] }, // the 90 / 730-day limits and task expiry, without anybody opening a website
   { name: 'unregistered-dms', color: 94, cmd: site(env.PDMS_PORT), cwd: 'apps/unregistered-dms' },
   { name: 'registered-dms', color: 92, cmd: site(env.IDMS_PORT), cwd: 'apps/registered-dms' },
 ]

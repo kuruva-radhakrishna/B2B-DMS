@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process'
 import { ROOT, runDir } from '../services/lib/common.mjs'
 
 const [action, name] = process.argv.slice(2)
-const SERVICES = ['u-api', 'r-api', 'tp-sim', 'bridge', 'content', 'meet-sim']
+const SERVICES = ['u-api', 'r-api', 'tp-sim', 'bridge', 'content', 'meet-sim', 'limits']
 if (!SERVICES.includes(name) || !['stop', 'start'].includes(action)) { console.error('usage: node scripts/service.mjs stop|start ' + SERVICES.join('|')); process.exit(1) }
 const pidFile = path.join(runDir(), name + '.pid')
 

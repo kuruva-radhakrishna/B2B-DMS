@@ -236,7 +236,7 @@ function confirm() {
       <template #actions>
         <div class="flex justify-end gap-2">
           <template v-if="step === 'allocate'"><Button label="Cancel" @click="tOpen = false" /><Button variant="solid" label="Review Transfer" :disabled="!anyAllocation || hasOver" @click="review" /></template>
-          <template v-else><Button label="Back" @click="step = 'allocate'" /><Button variant="solid" theme="blue" label="Confirm Transfer" @click="confirm" /></template>
+          <template v-else><Button label="Back" @click="step = 'allocate'" /><Button variant="solid" label="Confirm Transfer" @click="confirm" /></template>
         </div>
       </template>
     </Dialog>

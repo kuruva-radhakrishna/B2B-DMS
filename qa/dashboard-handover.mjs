@@ -23,7 +23,7 @@ const sent = await p.evaluate(async ({ key, fam, pan }) => {
   const body = { handoverId: key, idempotencyKey: key, contractVersion: '1.1.0', createdAt: new Date().toISOString(), familyId: fam,
     convertingAdvisorMhfId: 'MHF500007', convertingAdvisorName: 'John', actedByMhfId: null, convertedFromStage: 'Lead', investorPrimary: 'P1', sourceName: 'Facebook Ad',
     members: [{ personRef: 'P1', firstName: 'Source', middleName: '', lastName: 'Test', gender: 'Male', dateOfBirth: '1990-01-01', language: 'Hindi', nationality: 'Indian', relationship: 'Primary',
-      pan, cid: 'BA000009' + pan.slice(5, 9), platformFamilyId: 'PF-9' + pan.slice(5, 9), mobiles: [{ type: 'Residence', mobile: '98' + pan.slice(5, 9) + '7711', isWhatsapp: false }], emails: [], addresses: [], productInterest: [] }] }
+      pan, cid: 'BA00009' + pan.slice(5, 9), platformFamilyId: 'PF-9' + pan.slice(5, 9), mobiles: [{ type: 'Residence', mobile: '98' + pan.slice(5, 9) + '7711', isWhatsapp: false }], emails: [], addresses: [], productInterest: [] }] }
   const r = await fetch('/bridge/handover', { method: 'POST', headers: { 'content-type': 'application/json', 'x-actor': 'QA' }, body: JSON.stringify(body) })
   return { status: r.status, body: await r.json() }
 }, { key, fam, pan })

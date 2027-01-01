@@ -75,7 +75,7 @@ function client(stage, extra = {}) {
     for (let i = 0; i < n; i++) members.push(person(pick(FIRST), last, pick(rels), { key: 'm' + (i + 1) }))
   }
   return {
-    id: `CRM-LEAD-2026-${String(clientSeq).padStart(5, '0')}`,
+    id: `PBA${100000 + clientSeq}`,
     familyId: `FAM-M${String(++famSeq).padStart(5, '0')}`,
     stage, members,
     poolState: 'Active', inactiveUntil: null, batchOf: null,
@@ -103,7 +103,7 @@ export function seedClients() {
       const status = pick(['Active', 'Active', 'Inactive', 'Prospect'])
       const lastInv = status === 'Active' ? ago(int(5, 170)) : status === 'Inactive' ? ago(int(190, 530)) : null
       list.push(client('Investor', {
-        assignedTo: u, sourceIs: u, dataCode: dc, cid: 'BA' + String(++cid).padStart(6, '0'), invStatus: status,
+        assignedTo: u, sourceIs: u, dataCode: dc, cid: 'BA' + (++cid), invStatus: status,
         invClockStart: status === 'Prospect' ? ago(int(5, 85)) : lastInv, lastInvDate: lastInv,
         lastInvProduct: lastInv ? pick(['MF Equity', 'MF Debt', 'FD', 'NCD']) : null, lastInvAmount: lastInv ? int(1, 20) * 25000 : null,
         aum: lastInv ? int(2, 60) * 100000 : 0, lastCallAt: ago(int(1, 60)), callStatus: pick(['Followup', 'Interested', 'Passive Communication', 'Not Interested']),
@@ -116,7 +116,7 @@ export function seedClients() {
   for (let i = 0; i < 6; i++) {
     const st = i % 3 === 0 ? 'Prospect' : 'Inactive'
     list.push(client('Unassigned', {
-      invStatus: st, cid: 'BA' + String(++cid).padStart(6, '0'), sourceIs: pick(['u_is2', 'u_is4', 'u_is6']), prevDataCode: pick(['INS500038', 'INS500031', 'INS500090']),
+      invStatus: st, cid: 'BA' + (++cid), sourceIs: pick(['u_is2', 'u_is4', 'u_is6']), prevDataCode: pick(['INS500038', 'INS500031', 'INS500090']),
       lastInvDate: st === 'Inactive' ? ago(int(545, 700)) : null, lastInvProduct: st === 'Inactive' ? pick(['MF Equity', 'MF Debt', 'FD']) : null,
       lastInvAmount: st === 'Inactive' ? int(2, 20) * 25000 : null, aum: st === 'Inactive' ? int(2, 30) * 100000 : 0,
       totalCalls: int(0, 15), lastCallAt: r() > 0.3 ? ago(int(20, 200)) : null, unassignedSince: ago(int(0, 40)),
@@ -125,13 +125,13 @@ export function seedClients() {
   // Junk
   // Junk: only from Unassigned Investors (split prompt §7.2.2)
   // junked from Unassigned, so they invested once (Inactive) and had a specialist before
-  for (let i = 0; i < 3; i++) list.push(client('Junk', { movedFrom: 'Unassigned', movedOn: ago(int(1, 60)), movedBy: 'Admin', totalCalls: int(0, 30), cid: 'BA' + String(++cid).padStart(6, '0'), ...pick([{ sourceIs: 'u_is2', prevDataCode: 'INS500038' }, { sourceIs: 'u_is4', prevDataCode: 'INS500031' }]), invStatus: 'Inactive',
+  for (let i = 0; i < 3; i++) list.push(client('Junk', { movedFrom: 'Unassigned', movedOn: ago(int(1, 60)), movedBy: 'Admin', totalCalls: int(0, 30), cid: 'BA' + (++cid), ...pick([{ sourceIs: 'u_is2', prevDataCode: 'INS500038' }, { sourceIs: 'u_is4', prevDataCode: 'INS500031' }]), invStatus: 'Inactive',
     lastInvDate: ago(int(560, 900)), lastInvProduct: pick(['MF Equity', 'MF Debt', 'FD']), lastInvAmount: int(2, 20) * 25000, aum: int(6, 25) * 100000 })) // AUM above the last investment (max ₹5L)
 
   // Every person in an investor group is registered on the platform: own PAN and CID, verified (D03 §25.3)
   for (const c of list) {
     c.id = c.cid // the record ID is the investor primary's CID
-    c.members.forEach((m, i) => { if (!m.pan) m.pan = pan('P'); m.extra = { ...(m.extra || {}), pan: m.pan }; m.panVerified = true; m.cid = i === 0 ? c.cid : 'BA' + String(++cid).padStart(6, '0') })
+    c.members.forEach((m, i) => { if (!m.pan) m.pan = pan('P'); m.extra = { ...(m.extra || {}), pan: m.pan }; m.panVerified = true; m.cid = i === 0 ? c.cid : 'BA' + (++cid) })
     c.verifiedKeys = c.members.map((m) => m.key)
   }
   list.push(...demoInvestors())
@@ -159,17 +159,17 @@ function fixedGroup(cidv, familyId, stage, member, extra) {
 function demoInvestors() {
   const at18 = addMonths(now(), -18) // exactly 18 months without investment: "Run daily jobs" moves it to Unassigned (demo step 7)
   return [
-    fixedGroup('BA060901', 'FAM-00901', 'Investor', fixedInvestor('Deepak', 'Shah', { gender: 'Male', language: 'Gujarati', pan: 'DPKPS9011D', mobile: '9876505001', cid: 'BA060901', product: ['pi_fd'] }),
+    fixedGroup('BA60901', 'FAM-00901', 'Investor', fixedInvestor('Deepak', 'Shah', { gender: 'Male', language: 'Gujarati', pan: 'DPKPS9011D', mobile: '9876505001', cid: 'BA60901', product: ['pi_fd'] }),
       { assignedTo: 'u_is1', sourceIs: 'u_is1', dataCode: 'INS500001', invStatus: 'Inactive', lastInvDate: at18, invClockStart: at18, lastInvProduct: 'FD', lastInvAmount: 100000, aum: 300000, platformFamilyId: 'PF-20901', handoverIds: ['HND-20250512-0001'],
         ownershipHistory: [{ userId: 'u_is1', dataCode: 'INS500001', from: ago(549), to: null }] }),
-    fixedGroup('BA060902', 'FAM-00902', 'Investor', fixedInvestor('Lakshmi', 'Iyer', { gender: 'Female', language: 'Tamil', pan: 'LKSPI9022L', mobile: '9876506001', cid: 'BA060902', product: ['pi_mf_equity'] }),
+    fixedGroup('BA60902', 'FAM-00902', 'Investor', fixedInvestor('Lakshmi', 'Iyer', { gender: 'Female', language: 'Tamil', pan: 'LKSPI9022L', mobile: '9876506001', cid: 'BA60902', product: ['pi_mf_equity'] }),
       { assignedTo: 'u_is2', sourceIs: 'u_is2', dataCode: 'INS500038', invStatus: 'Active', lastInvDate: ago(40), invClockStart: ago(40), lastInvProduct: 'MF Equity', lastInvAmount: 200000, aum: 900000, platformFamilyId: 'PF-20902', handoverIds: ['HND-20260315-0002'],
         ownershipHistory: [{ userId: 'u_is2', dataCode: 'INS500038', from: ago(242), to: null }] }),
     // Duplicate-investor case (TS-16): migrated earlier; Prospect DMS still has him as a Prospect
-    fixedGroup('BA060070', 'FAM-M90001', 'Investor', fixedInvestor('Vijay', 'Rao', { gender: 'Male', language: 'Kannada', pan: 'VJYPR7777V', mobile: '9876508001', cid: 'BA060070' }),
+    fixedGroup('BA60070', 'FAM-M90001', 'Investor', fixedInvestor('Vijay', 'Rao', { gender: 'Male', language: 'Kannada', pan: 'VJYPR7777V', mobile: '9876508001', cid: 'BA60070' }),
       { assignedTo: 'u_is1', sourceIs: 'u_is1', dataCode: 'INS500010', invStatus: 'Active', lastInvDate: ago(30), invClockStart: ago(30), lastInvProduct: 'MF Debt', lastInvAmount: 75000, aum: 75000, platformFamilyId: 'PF-30070',
         ownershipHistory: [{ userId: 'u_is1', dataCode: 'INS500010', from: ago(400), to: null }] }),
-    fixedGroup('BA060903', 'FAM-00903', 'Unassigned', fixedInvestor('Harish', 'Bose', { gender: 'Male', language: 'Bengali', pan: 'HRSPB9033H', mobile: '9876507001', cid: 'BA060903' }),
+    fixedGroup('BA60903', 'FAM-00903', 'Unassigned', fixedInvestor('Harish', 'Bose', { gender: 'Male', language: 'Bengali', pan: 'HRSPB9033H', mobile: '9876507001', cid: 'BA60903' }),
       { sourceIs: 'u_is4', prevDataCode: 'INS500031', invStatus: 'Inactive', lastInvDate: ago(560), lastInvProduct: 'MF Debt', lastInvAmount: 50000, aum: 150000, unassignedSince: ago(14), platformFamilyId: 'PF-20903', handoverIds: ['HND-20241104-0003'] }),
   ]
 }

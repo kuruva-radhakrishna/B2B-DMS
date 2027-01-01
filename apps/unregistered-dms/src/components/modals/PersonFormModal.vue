@@ -43,7 +43,7 @@ watch(open, (v) => {
     f.value = { ...JSON.parse(JSON.stringify(src)), assignedTo: props.request.payload.client?.assignedTo }
     refId.value = src.referredBy?.clientId || ''
   } else f.value = blank()
-})
+}, { immediate: true }) // a request opened for the first time mounts this form already open (31 Dec 2026: it was empty until the second opening)
 const reviewing = computed(() => !!props.request)
 const canDecide = computed(() => props.request && props.request.status === 'Pending' && isMyTurn(props.request))
 // VP and President create Prospects for their own (personal) book only (product owner, 06 Nov 2026)
@@ -76,8 +76,8 @@ function validate() {
   if (v.addresses.some((a) => a.pin && !/^\d{6}$/.test(a.pin))) e.addresses = 'PIN must be 6 digits.'
   // Firm / Trade Name: needed for a firm; optional for Individual and Proprietorship (B2B_03 §15.1)
   if (props.mode === 'prospect' && !v.extra?.entity_type) e.entity_type = 'Entity Type is mandatory.'
-  if (props.mode === 'prospect' && ['Partnership', 'LLP', 'Private Limited'].includes(v.extra?.entity_type) && !(v.extra.firm_name || '').trim()) e.firm_name = 'Firm / Trade Name is mandatory for a firm.'
-  if (props.mode === 'prospect' && !v.assignedTo) e.assignedTo = 'Assigned To is mandatory.'
+  if (props.mode === 'prospect' && ['Partnership', 'LLP', 'Private Limited'].includes(v.extra?.entity_type) && !(v.extra.firm_name || '').trim()) e.firm_name = 'Firm Name is mandatory for a firm.'
+  if (props.mode === 'prospect' && !v.assignedTo) e.assignedTo = 'Assigned to is mandatory.'
   if (refId.value.trim()) { const p = referenceProblem(props.mode === 'member' ? db.clientById(props.clientId) : null, refId.value); if (p) e.referredBy = p }
   errors.value = e
   return !Object.keys(e).length
@@ -101,7 +101,7 @@ async function send() {
     try { await assertCreatable([person()], props.mode === 'member' ? props.clientId : null) } finally { checking.value = false }
     if (props.mode === 'prospect') {
       assertRoom(f.value.assignedTo) // 1500 checked at submission (D02 §4.11)
-      const id = `CRM-LEAD-2026-${String(++db.seq).padStart(5, '0')}`
+      const id = `PBA${100000 + (++db.seq)}`
       const client = { id, familyId: newFamilyId(), stage: 'Prospect', members: [person()], assignedTo: f.value.assignedTo, poolState: null, batchOf: null, takeoverDate: null, lastCallAt: null, callStatus: null, counters: { notConnected: 0, notInterested: 0, releases: 0, poolCalls: 0 }, source: 'Manual', importDate: Date.now(), ownershipHistory: [], documents: [], createdAt: Date.now(), totalCalls: 0 }
       const req = submitRequest({ category: 'New Prospect', payload: { client } })
       toast.success(req.status === 'Approved' ? 'Prospect created' : 'Sent for approval. The Prospect is created after final approval.')
@@ -140,7 +140,7 @@ const addRow = (k, row, max) => { if (!max || f.value[k].length < max) f.value[k
         <FormControl v-if="mode === 'prospect'" v-model="f.pan" label="PAN" placeholder="PAN NUMBER" :error="errors.pan" />
         <FormControl v-else v-model="f.relationship" label="Relationship with Primary" required type="select" :options="RELATIONSHIPS" :error="errors.relationship" />
         <FormControl v-if="mode === 'prospect'" v-model="f.extra.entity_type" label="Entity Type" type="select" :options="ENTITY_TYPES" placeholder="Entity Type" :error="errors.entity_type" />
-        <FormControl v-if="mode === 'prospect' && f.extra.entity_type && f.extra.entity_type !== 'Individual'" v-model="f.extra.firm_name" label="Firm / Trade Name" placeholder="Firm / Trade Name" :error="errors.firm_name" />
+        <FormControl v-if="mode === 'prospect' && f.extra.entity_type && f.extra.entity_type !== 'Individual'" v-model="f.extra.firm_name" label="Firm Name" placeholder="Firm Name" :error="errors.firm_name" />
       </div>
       <div class="space-y-3 rounded-6 bg-surface-gray-1 p-3">
         <section class="rounded-6 border bg-surface-base p-3">

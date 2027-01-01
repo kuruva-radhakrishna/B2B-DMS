@@ -100,7 +100,7 @@ function deleteFolder(f) {
     onConfirm: async () => { try { await api.deleteFolder(f.id); if (current.value === f.id) openFolder(f.parentId); toast.success('Folder deleted') } catch (e) { toast.error(e.message) } } })
 }
 const folderMenu = (f) => [
-  { label: 'Rename / Audience', icon: 'lucide-pencil', onClick: () => editFolder(f) },
+  { label: 'Edit', icon: 'lucide-pencil', onClick: () => editFolder(f) },
   { label: 'Delete', icon: 'lucide-trash-2', theme: 'red', onClick: () => deleteFolder(f) },
 ]
 // folder choices with their path, for Upload and Move
@@ -183,7 +183,7 @@ const docMenu = (d) => {
   if (!canEdit(d)) return [history]
   if (d.archivedAt) return [{ label: 'Restore', icon: 'lucide-archive-restore', onClick: () => archive(d, true) }, history]
   return [
-    { label: 'Edit / Move / Audience', icon: 'lucide-pencil', onClick: () => editDoc(d) },
+    { label: 'Edit', icon: 'lucide-pencil', onClick: () => editDoc(d) },
     ...(d.url ? [] : [{ label: 'Replace file', icon: 'lucide-upload', onClick: () => pickReplacement(d) }]),
     ...(b2b.value ? [history, { label: 'Archive', icon: 'lucide-archive', onClick: () => archive(d) }] : []),
     ...(admin.value && !isLndItem(d) ? [{ label: 'Delete', icon: 'lucide-trash-2', theme: 'red', onClick: () => deleteDoc(d) }] : []),

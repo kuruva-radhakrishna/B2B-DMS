@@ -36,7 +36,7 @@ const BASE = [
   // Values from B2B_X06 BA_VALUES. Stored on the primary member's extra.
   { key: 'business_entity', label: 'Business Entity', kind: 'fields', open: true, primaryOnly: true, fields: [
     t('entity_type', 'Entity Type', 'select', { options: ENTITY_TYPES }),
-    t('firm_name', 'Firm / Trade Name', 'text', { showIf: (v) => v.entity_type && v.entity_type !== 'Individual' }),
+    t('firm_name', 'Firm Name', 'text', { showIf: (v) => v.entity_type && v.entity_type !== 'Individual' }),
     t('arn', 'ARN', 'text', { placeholder: 'ARN-104523' }),
     t('arn_valid_till', 'ARN valid till', 'date'),
     t('euin', 'EUIN'),
@@ -97,13 +97,13 @@ const BASE = [
   ] },
   { key: 'general_info', label: 'General Information', kind: 'table', columns: [
     t('service_type', 'Service Type', 'select', { options: ['Gas Customer No.', 'Electricity Account No.', 'Water Account No.', 'Internet Account No.', 'Set Top Box Subscriber ID'] }),
-    t('service_account_no', 'Account/Customer No.'), t('service_provider', 'Service Provider'), t('service_helpline', 'Helpline', 'number'),
+    t('service_account_no', 'Account No.'), t('service_provider', 'Service Provider'), t('service_helpline', 'Helpline', 'number'),
   ] },
   { key: 'hospital', label: 'Preferred Hospital', kind: 'fields', fields: [t('hospital_contact_person', 'Contact Person'), t('hospital_contact_no', 'Contact No.', 'number'), t('hospital_address', 'Address', 'textarea')] },
   { key: 'police', label: 'Closest Police Station', kind: 'fields', fields: [t('police_contact_person', 'Contact Person'), t('police_contact_no', 'Contact No.', 'number'), t('police_address', 'Address', 'textarea')] },
-  { key: 'helplines', label: 'Emergency/Ambulance Helplines', kind: 'table', columns: [t('helpline_name', 'Name'), t('helpline_number', 'Number', 'number')] },
+  { key: 'helplines', label: 'Emergency Helplines', kind: 'table', columns: [t('helpline_name', 'Name'), t('helpline_number', 'Number', 'number')] },
   { key: 'advisory', label: 'Advisory Contacts', kind: 'table', columns: [
-    t('advisory_type', 'Contact Type', 'select', { options: ['Family Doctor', 'Dentist', 'Chartered Accountant / Tax', 'Lawyer', 'Stock Broker', 'Insurance Agent', 'Other'] }),
+    t('advisory_type', 'Contact Type', 'select', { options: ['Family Doctor', 'Dentist', 'Chartered Accountant', 'Lawyer', 'Stock Broker', 'Insurance Agent', 'Other'] }),
     t('advisory_name', 'Name'), t('advisory_contact_no', 'Contact No.', 'number'), t('advisory_address', 'Address'),
   ] },
   { key: 'safe_storage', label: 'Safe Storage', kind: 'table', columns: [t('safe_bank_name', 'Bank Name'), t('safe_locker_no', 'Locker No.'), t('safe_key_location', 'Key Location')] },
@@ -118,20 +118,20 @@ const BASE = [
     t('will_other_documents', 'Other Important Documents', 'textarea'),
   ] },
   { key: 'mutual_funds', label: 'Mutual Funds', kind: 'table', columns: [t('mf_folio_no', 'Folio Number'), t('mf_fund_name', 'Name of Fund'), t('mf_applicant', 'Applicant'), t('mf_nominee', 'Nominee'), t('mf_amount_invested', 'Total Amount Transacted', 'currency')] },
-  { key: 'demat', label: 'Demat/Trading Account', kind: 'table', columns: [t('demat_name', 'Name'), t('demat_dp_id', 'DP ID'), t('demat_customer_id', 'Customer ID'), t('demat_nominee', 'Nominee')] },
+  { key: 'demat', label: 'Demat Account', kind: 'table', columns: [t('demat_name', 'Name'), t('demat_dp_id', 'DP ID'), t('demat_customer_id', 'Customer ID'), t('demat_nominee', 'Nominee')] },
   { key: 'bank_accounts', label: 'Bank Accounts', kind: 'table', columns: [t('bank_name', 'Name of Bank'), t('bank_account_no', 'Account No.'), t('bank_customer_id', 'Customer ID'), t('bank_account_type', 'Type of Account'), t('bank_applicant1', '1st Applicant'), t('bank_applicant2', '2nd Applicant'), t('bank_nominee', 'Nominee')] },
-  { key: 'fixed_deposits', label: 'Fixed Deposits/Post Office Deposits', kind: 'table', columns: [t('fd_bank_name', 'Name of Bank/PO'), t('fd_certificate_no', 'Certificate No.'), t('fd_amount', 'Amount', 'currency'), t('fd_maturity_date', 'Maturity Date', 'date'), t('fd_nominee', 'Nominee'), t('fd_in_name_of', 'In The Name Of')] },
-  { key: 'cards', label: 'Debit/Credit Cards', kind: 'table', columns: [t('card_bank_name', 'Name of Bank'), t('card_no', 'Card No.', 'card'), t('card_expiry', 'Expiry Date', 'month'), t('card_type', 'Type', 'select', { options: ['Debit', 'Credit'] })] },
+  { key: 'fixed_deposits', label: 'Fixed and Post Office Deposits', kind: 'table', columns: [t('fd_bank_name', 'Bank or Post Office'), t('fd_certificate_no', 'Certificate No.'), t('fd_amount', 'Amount', 'currency'), t('fd_maturity_date', 'Maturity Date', 'date'), t('fd_nominee', 'Nominee'), t('fd_in_name_of', 'In The Name Of')] },
+  { key: 'cards', label: 'Debit and Credit Cards', kind: 'table', columns: [t('card_bank_name', 'Name of Bank'), t('card_no', 'Card No.', 'card'), t('card_expiry', 'Expiry Date', 'month'), t('card_type', 'Type', 'select', { options: ['Debit', 'Credit'] })] },
   { key: 'life_insurance', label: 'Life Insurance', kind: 'table', columns: [t('life_company', 'Name of Company'), t('life_policy_no', 'Policy No.'), t('life_insured_amount', 'Insured Amount', 'currency'), t('life_maturity_date', 'Maturity Date', 'date'), t('life_nominee', 'Nominee'), t('life_beneficiary', 'Beneficiary')] },
   { key: 'health_insurance', label: 'Health Insurance', kind: 'table', columns: [t('health_company', 'Name of Company'), t('health_policy_no', 'Policy No.'), t('health_insured_amount', 'Insured Amount', 'currency'), t('health_end_date', 'End Date', 'date'), t('health_nominee', 'Nominee'), t('health_in_name_of', 'In The Name Of')] },
-  { key: 'loans', label: 'Loan/EMI', kind: 'table', columns: [
+  { key: 'loans', label: 'Loans and EMIs', kind: 'table', columns: [
     t('loan_type', 'Loan Type', 'select', { options: ['Home Loan', 'Car Loan', 'Personal Loan', 'Education Loan', 'Business Loan', 'Loan Against Property', 'Loan Against Securities', 'Other'] }),
     t('loan_lender', 'Lender Name'), t('loan_remaining_tenure', 'Remaining Tenure'), t('loan_emi_amount', 'EMI Amount', 'currency'),
   ] },
   { key: 'other_insurance', label: 'Other Insurance', kind: 'table', columns: [t('oins_company', 'Name of Company'), t('oins_policy_no', 'Policy No.'), t('oins_insured_amount', 'Insured Amount', 'currency'), t('oins_maturity_date', 'Maturity Date', 'date'), t('oins_nominee', 'Nominee')] },
-  { key: 'annuities', label: 'Annuities/NPS/VPF/PRAN', kind: 'table', columns: [t('ann_company', 'Name of Company'), t('ann_account_no', 'Policy No./Account No.'), t('ann_amount', 'Amount', 'currency'), t('ann_maturity_date', 'Maturity Date', 'date'), t('ann_nominee', 'Nominee')] },
+  { key: 'annuities', label: 'Annuities, NPS and VPF', kind: 'table', columns: [t('ann_company', 'Name of Company'), t('ann_account_no', 'Policy or Account No.'), t('ann_amount', 'Amount', 'currency'), t('ann_maturity_date', 'Maturity Date', 'date'), t('ann_nominee', 'Nominee')] },
   { key: 'ppf', label: 'Public Provident Fund', kind: 'table', columns: [t('ppf_bank_branch', 'Bank and Branch'), t('ppf_account_no', 'Account No.'), t('ppf_amount', 'Amount', 'currency'), t('ppf_maturity_date', 'Maturity Date', 'date'), t('ppf_nominee', 'Nominee')] },
-  { key: 'epf', label: 'Employee Provident/Pension Fund', kind: 'table', columns: [t('epf_uan', 'UAN'), t('epf_account_no', 'EPF/Pension Account Number'), t('epf_balance', 'EPF Account Balance', 'currency'), t('epf_pension_membership', 'EPF Pension Scheme Membership'), t('epf_nominee', 'Nominee')] },
+  { key: 'epf', label: 'Provident and Pension Fund', kind: 'table', columns: [t('epf_uan', 'UAN'), t('epf_account_no', 'EPF or Pension Account No.'), t('epf_balance', 'EPF Account Balance', 'currency'), t('epf_pension_membership', 'EPF Pension Scheme Membership'), t('epf_nominee', 'Nominee')] },
   { key: 'property', label: 'Property Details', kind: 'table', columns: [t('prop_holder_name', 'Property Holder Name'), t('prop_account_no', 'Property Account Number'), t('prop_address', 'Address'), t('prop_purchase_date', 'Date of Purchase', 'date'), t('prop_nominee', 'Nominee')] },
   { key: 'vehicles', label: 'Vehicle Details', kind: 'table', columns: [t('veh_name_model', 'Name and Model No.'), t('veh_registration_no', 'Registration No.'), t('veh_purchase_date', 'Purchase Date', 'date'), t('veh_dealer', 'Dealer'), t('veh_owners', 'Owner(s)')] },
   { key: 'bonds', label: 'Bonds', kind: 'table', columns: [t('bond_name', 'Name'), t('bond_certificate_no', 'Certificate Number'), t('bond_nominee', 'Nominee'), t('bond_in_name_of', 'In The Name Of')] },
@@ -175,7 +175,7 @@ const PROFESSIONAL = { key: 'professional', label: 'Employment', kind: 'fields',
   // Self-employed professional
   sel('profession', 'Profession', ['Doctor', 'Chartered Accountant', 'Lawyer', 'Architect', 'Consultant', 'Other'], { showIf: W('Self-employed professional') }),
   t('practising_since', 'Practising since', 'year', { showIf: W('Self-employed professional'), note: (v, x) => x.years(v.practising_since, 'in practice') }),
-  t('practice_name', 'Firm / clinic name', 'text', { showIf: W('Self-employed professional'), help: 'Optional' }),
+  t('practice_name', 'Practice name', 'text', { showIf: W('Self-employed professional'), help: 'Optional' }),
   // Retired
   sel('retired_from', 'Retired from', ['Government', 'PSU', 'Private', 'Business', 'Other'], { showIf: W('Retired') }),
   t('retired_in', 'Retired in', 'year', { showIf: W('Retired') }),
@@ -234,13 +234,13 @@ const CHILDREN = { key: 'children', label: 'Children', kind: 'table', rowName: [
   t('child_dob', 'Date of Birth', 'date', { notFuture: true, compute: (r, x) => x.age(r.child_dob) }),
   bg('child_blood_group', 'Blood Group'),
   sel('child_education', 'Education', CHILD_EDUCATION),
-  t('child_class', 'Class / course', 'text', { showIf: (r) => STUDYING.includes(r.child_education), placeholder: 'e.g. Class 7, B.Com' }),
+  t('child_class', 'Course', 'text', { showIf: (r) => STUDYING.includes(r.child_education), placeholder: 'e.g. Class 7, B.Com' }),
   t('child_higher_ed_year', 'Higher education starts', 'year', { maxAhead: 25 }),
   yn('child_special_care', 'Needs special care'),
   t('child_special_note', 'Note', 'text', { showIf: (r) => r.child_special_care === 'Yes', help: 'Optional' }),
 ] }
 
-export const EXPENSE_TYPES = ['Rent', 'Groceries', 'Utility bills', 'School / college fees', 'Medical', 'Insurance premiums', 'Transport and fuel', 'Domestic help', 'Support to parents', 'Eating out and leisure', 'Other']
+export const EXPENSE_TYPES = ['Rent', 'Groceries', 'Utility bills', 'Education fees', 'Medical', 'Insurance premiums', 'Transport and fuel', 'Domestic help', 'Support to parents', 'Eating out and leisure', 'Other']
 const EXPENSES = { key: 'expenses', label: 'Monthly Expenses', kind: 'table', newRow: { expense_frequency: 'Monthly' }, unique: true, footer: 'expenses',
   rowName: ['expense', 'expenses'], quick: 'expense', hint: 'Tap the usual ones to add them. Used to work out what the BA can invest each month.', columns: [
   // Other: the name is asked in the same cell (no Name column)
@@ -260,7 +260,7 @@ const INCOMES = { ...BASE_BY.incomes, rowName: ['income', 'incomes'], quick: 'in
 ] }
 
 const GENERAL_INFO = { ...BASE_BY.general_info, label: 'General Information', rowName: ['account', 'accounts'], quick: 'service_type', columns: [
-  sel('service_type', 'Service Type', ['Electricity Account No.', 'Gas Customer No.', 'Water Account No.', 'Property Tax (Property ID)', 'Mobile Bill (Postpaid number / account)', 'WiFi / Internet Account No.', 'Set Top Box / DTH Subscriber ID', 'Other'], { other: { key: 'service_name', placeholder: 'Which? e.g. Society maintenance' } }),
+  sel('service_type', 'Service Type', ['Electricity Account No.', 'Gas Customer No.', 'Water Account No.', 'Property Tax (Property ID)', 'Mobile Bill (Postpaid)', 'Internet Account No.', 'DTH Subscriber ID', 'Other'], { other: { key: 'service_name', placeholder: 'Which? e.g. Society maintenance' } }),
   ...BASE_BY.general_info.columns.slice(1),
 ] }
 

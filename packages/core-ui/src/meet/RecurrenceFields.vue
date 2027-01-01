@@ -69,10 +69,10 @@ watch(() => props.start, (now, was) => {
           </div>
         </div>
       </div>
-      <div class="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="End">
-        <span class="w-28 shrink-0 text-ink-gray-6">End</span>
-        <label class="flex items-center gap-1.5 text-ink-gray-8"><input v-model="rec.end.mode" type="radio" value="by" data-testid="bm-end-by" />By</label>
-        <div class="w-36"><FormControl v-model="rec.end.date" type="date" format="D MMM YYYY" :disabled="rec.end.mode !== 'by'" aria-label="End by date" data-testid="bm-end-date" /></div>
+      <div class="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Ends">
+        <span class="w-28 shrink-0 text-ink-gray-6">Ends</span>
+        <label class="flex items-center gap-1.5 text-ink-gray-8"><input v-model="rec.end.mode" type="radio" value="by" data-testid="bm-end-by" />On</label>
+        <div class="w-36"><FormControl v-model="rec.end.date" type="date" format="D MMM YYYY" :disabled="rec.end.mode !== 'by'" aria-label="Last session date" data-testid="bm-end-date" /></div>
         <label class="ml-2 flex items-center gap-1.5 text-ink-gray-8"><input v-model="rec.end.mode" type="radio" value="after" data-testid="bm-end-after" />After</label>
         <div class="w-20"><FormControl v-model="rec.end.count" type="number" min="2" :max="MAX_SESSIONS" :disabled="rec.end.mode !== 'after'" aria-label="Number of sessions" data-testid="bm-end-count" /></div>
         <span class="text-ink-gray-7">sessions</span>

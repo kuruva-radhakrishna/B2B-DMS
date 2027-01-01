@@ -9,7 +9,7 @@ import { LIMITS, FAMILY_STAGES } from '@/data/masters'
 import { DAY, now } from '@/utils/format'
 import { notify } from './notify'
 import { canOwnRecords, isLndRole } from './access'
-import { isDnd, raiseException, isInvestorMember, workableMembers, isRegistrationPending } from './family'
+import { isDnd, raiseException, MATCHES_CLIENT, isInvestorMember, workableMembers, isRegistrationPending } from './family'
 
 export class RuleError extends Error {}
 const db = () => useDb()
@@ -120,11 +120,11 @@ export function nextBatch(userId) {
 export function holdsFamilyNumber(c) {
   return c.members.some((m) => (m.contacts || []).some((x) => isDnd(x.mobile, c.id)) || (m.pan && isDnd(m.pan, c.id)))
 }
-/** Pull a Pool record out of distribution into the Admin exception list "Matches an existing family" (§6.7.4). */
+/** Pull a Pool record out of distribution into the Admin exception list "Matches an existing client" (§6.7.4). */
 export function holdPoolRecord(c, why = 'family') {
   if (c.poolHold) return
   c.poolHold = why; c.batchOf = null
-  raiseException('Matches an existing client', `${clientName(c)} (${c.id}) holds a number or PAN of an existing client. Taken out of the Pool.`, { clientId: c.id })
+  raiseException(MATCHES_CLIENT, `${clientName(c)} (${c.id}) holds a number or PAN of an existing client. Taken out of the Pool.`, { clientId: c.id })
   db().addActivity(c.id, 'stage', 'Taken out of the Pool: matches an existing client')
 }
 /** Cancels the person's meet participation and frees the place; nothing is sent to them. The meeting service is told by
@@ -211,11 +211,11 @@ export function moveToProspect(c) {
 
 // ---------------- PAN verification (simulated Transaction Platform; D02 §5.2, INV-001) ----------------
 export const PAN_RE = /^[A-Z]{5}[0-9]{4}[A-Z]$/
-/** 'empty' | 'invalid' | 'nomatch' | 'ok'. Demo rule: any valid PAN / CID verifies; a PAN starting with "X" has no match. */
+/** 'empty' | 'invalid' | 'nomatch' | 'ok'. Demo rule: any valid PAN or BA Code verifies; a PAN starting with "X" has no match. */
 export function checkPan(value) {
   const v = String(value || '').trim().toUpperCase()
   if (!v) return 'empty'
-  if (!PAN_RE.test(v) && !/^BA\d{6}$/.test(v)) return 'invalid'
+  if (!PAN_RE.test(v) && !/^BA\d{5}$/.test(v)) return 'invalid'
   return v.startsWith('X') ? 'nomatch' : 'ok'
 }
 /** Verify one person's PAN from the Data tab, at any stage (product-owner decision 06 Nov 2026).

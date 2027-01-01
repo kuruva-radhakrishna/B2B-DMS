@@ -14,7 +14,7 @@ import { recurrenceSummary, sameRule, isoDate, seriesSessions, isUpcomingSession
 import { newMeetDraft, meetDraft, saveMeetDraft, discardMeetDraft, syncDraftSchedule, draftDetailsProblems, draftDayWarning, draftScheduleProblems, draftAsMeet,
   draftStart, createBulkMeet, updateBulkMeet, loadDirectory, audienceCounts, inviteChoices, inviterNames, bulkSettings, accessLoss, registeredTotals, meetById,
   canManageBulkMeets, refreshMeets, sendTestToMe } from '@/services/meetings'
-import { AUDIENCES, WHO_MODES, DURATIONS, BULK_TEMPLATES, ITEM_KINDS, CHANNEL_LABEL, newItem, itemLocked, atClock, fullDate, clock12, durationText, audienceLabel,
+import { AUDIENCES, WHO_MODES, DURATIONS, BULK_TEMPLATES, ITEM_KINDS, CHANNEL_LABEL, newItem, itemLocked, atClock, fullDate, clock12, durationText, audienceLabel, audienceNote, audienceSites,
   formatMeetingId, bulkMessage, firstLine, SAMPLE_LINK } from '@mh/core-ui/meet/bulk.js'
 import { timeOptions, TIME_FORMAT, todayIso } from '@/utils/timeOptions'
 
@@ -60,9 +60,9 @@ const STEP2_ONLY = ['Topic is required.', 'Hosted by is required.']
 const step1Problems = computed(() => detailsProblems.value.filter((p) => !STEP2_ONLY.includes(p)))
 const dayWarning = computed(() => (d.value ? draftDayWarning(d.value) : null))
 const scheduleProblems = computed(() => (d.value?.schedule ? draftScheduleProblems(d.value) : []))
-const choices = computed(() => inviteChoices())
+const choices = computed(() => inviteChoices(d.value?.audience))
 const counts = computed(() => (d.value ? audienceCounts(d.value.audience, d.value.whoCanInvite) : { prospect: 0, investor: 0 }))
-const notifiedTotal = computed(() => (counts.value.prospect || 0) + (counts.value.investor || 0)) // only this website's employees (the other side is always 0)
+const notifiedTotal = computed(() => (counts.value.prospect || 0) + (counts.value.investor || 0)) // both websites' employees for a meet that shows on both
 const names = computed(() => (d.value ? inviterNames(d.value.audience, d.value.whoCanInvite) : []))
 const moved = computed(() => editing.value && meet.value && d.value && (start.value !== meet.value.start || Number(d.value.duration) !== meet.value.duration))
 // product owner 28 Dec 2026: recurring meets
@@ -72,6 +72,11 @@ const upcomingRegistrations = computed(() => upcoming.value.reduce((n, x) => n +
 const datesChange = computed(() => following.value && !!meet.value && (!sameRule(d.value.recurrence, meet.value.recurrence) || (Number.isFinite(start.value) && isoDate(start.value) !== isoDate(meet.value.start))))
 const needNotice = computed(() => !!(moved.value || (datesChange.value && d.value.moveRegistered)))
 const seriesLine = computed(() => (d.value?.recurring && (!d.value.seriesId || d.value.scope === 'following') && Number.isFinite(start.value) ? recurrenceSummary(start.value, d.value.recurrence) : ''))
+// a meet for both sites counts each site's employees (null = the other site has not shared its list yet)
+const SITE_NAME = { prospect: 'Prospect B2B', investor: 'Registered B2B' }
+const sitesText = (a) => audienceSites(a).map((x) => SITE_NAME[x]).join(' and ')
+const countsText = computed(() => audienceSites(d.value?.audience).map((x) => (counts.value[x] == null ? `${SITE_NAME[x]}: employee list not shared yet` : `${counts.value[x]} employees in ${SITE_NAME[x]}`)).join(' · '))
+const audienceLocked = computed(() => editing.value && !!props.meetId && meetById(props.meetId)?.status !== 'scheduled')
 const lost = computed(() => (editing.value && d.value ? accessLoss(props.meetId, d.value.audience, d.value.whoCanInvite) : []))
 const pickList = computed(() => {
   const list = d.value?.whoCanInvite.mode === 'teams' ? choices.value.teams : choices.value.people
@@ -231,7 +236,7 @@ const title = computed(() => (made.value ? 'Meet created' : editing.value ? 'Edi
           <div class="min-w-0 flex-1 break-all text-ink-gray-8" :data-testid="`created-${row[0].toLowerCase().replace(/ /g, '-')}`">{{ row[1] }}</div>
           <Button size="sm" label="Copy" @click="copy(row[1])" />
         </div>
-        <p class="text-ink-gray-7" data-testid="created-notified">Notified {{ made.notifiedTotal }} employees in Prospect B2B.</p>
+        <p class="text-ink-gray-7" data-testid="created-notified">Notified {{ made.notifiedTotal }} employees in {{ sitesText(made.audience) }}.</p>
         <div class="flex flex-wrap gap-2 pt-2">
           <Button label="Send circular" data-testid="created-circular" @click="sendCircular" />
           <Button label="View meet" data-testid="created-view" @click="router.push(`/events/bulk/${made.meetId}`)" />
@@ -286,8 +291,9 @@ const title = computed(() => (made.value ? 'Meet created' : editing.value ? 'Edi
             <div class="grid grid-cols-1 items-start gap-x-4 gap-y-3 sm:grid-cols-[150px_1fr]">
               <label class="pt-1.5 text-ink-gray-6">Audience <span class="text-ink-red-5">*</span></label>
               <div class="flex flex-wrap gap-x-4 gap-y-1 pt-1.5" role="radiogroup" aria-label="Audience">
-                <!-- B2B_07 MEET-002: one website's people only, fixed by the website the meet is created on -->
-                <span class="text-ink-gray-8" :data-testid="`bm-aud-${d.audience}`">{{ audienceLabel(d.audience) }} <span class="text-ink-gray-6">· only Prospect B2B records</span></span>
+                <!-- product owner 31 Dec 2026: unregistered, registered or both; the meet shows on each site its audience reaches -->
+                <label v-for="a in AUDIENCES" :key="a.value" class="flex items-center gap-1.5 text-ink-gray-8"><input v-model="d.audience" type="radio" :value="a.value" :disabled="audienceLocked" :data-testid="`bm-aud-${a.value}`" />{{ a.label }}</label>
+                <p class="w-full text-sm text-ink-gray-6" data-testid="bm-aud-note">{{ audienceNote(d.audience) }}<template v-if="audienceLocked"> · the audience cannot change once the meet has started</template></p>
               </div>
               <label class="pt-1.5 text-ink-gray-6">Who can invite <span class="text-ink-red-5">*</span></label>
               <div>
@@ -304,7 +310,7 @@ const title = computed(() => (made.value ? 'Meet created' : editing.value ? 'Edi
                     <p v-if="!pickList.length" class="px-1 py-1 text-sm text-ink-gray-6">No match.</p>
                   </div>
                 </div>
-                <p class="mt-1 text-sm text-ink-gray-6" data-testid="bm-counts">{{ notifiedTotal }} employees in Prospect B2B</p>
+                <p class="mt-1 text-sm text-ink-gray-6" data-testid="bm-counts">{{ countsText }}</p>
                 <p v-if="lost.length" class="mt-1 rounded-4 bg-surface-amber-1 px-2 py-1 text-sm text-ink-amber-8" data-testid="bm-access-loss">{{ lost.join(', ') }} already registered clients and would no longer see this meet. Their registrations are kept.</p>
               </div>
               <label class="pt-1.5 text-ink-gray-6">Registration closes</label>

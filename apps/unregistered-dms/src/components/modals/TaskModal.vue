@@ -67,7 +67,7 @@ function save() {
       <FormControl v-model="f.description" label="Description" type="textarea" :rows="3" placeholder="Description" :disabled="detailsLocked" />
       <div class="grid grid-cols-2 gap-4">
         <FormControl v-model="f.priority" label="Priority" required type="select" :options="TASK_PRIORITIES" :disabled="detailsLocked" />
-        <PersonSelect v-model="f.assignedTo" label="Assigned To" required :people="userOptions" :users="db.users" :me-id="db.sessionUserId" :disabled="detailsLocked" />
+        <PersonSelect v-model="f.assignedTo" label="Assigned to" required :people="userOptions" :users="db.users" :me-id="db.sessionUserId" :disabled="detailsLocked" />
         <div class="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-2">
           <FormControl v-model="f.date" label="Due Date" type="date" format="MMM D, YYYY" :min="todayIso()" class="min-w-0 [&_input]:w-full" :disabled="detailsLocked" />
           <FormControl v-model="f.time" label="Time" type="time" :format="TIME_FORMAT" :options="timeOptions({ date: f.date, keep: f.time })" class="min-w-0 [&_input]:w-full" :disabled="detailsLocked" />

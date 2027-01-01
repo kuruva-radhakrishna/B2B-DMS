@@ -52,18 +52,18 @@ try {
 // ================================================================ Phase 1: Referred by (Client ID)
 // ST-REF-01 the rules on their own
 {
-  const fam = { id: 'CRM-LEAD-2026-00010', cid: null, members: [{ key: 'p', clientId: 'CRM-LEAD-2026-00010', first_name: 'Riya' }, { key: 'm2', clientId: 'CRM-LEAD-2026-00011', first_name: 'Asha' }, { key: 'm3', investor: { cid: 'BA061234' } }] }
-  const other = { id: 'CRM-LEAD-2026-00020', members: [{ key: 'p', clientId: 'CRM-LEAD-2026-00020', first_name: 'Ramesh', last_name: 'Shah' }, { key: 'm2', clientId: 'CRM-LEAD-2026-00021', cid: 'BA060001', first_name: 'Neha' }] }
-  const hidden = { id: 'CRM-LEAD-2026-00030', members: [{ key: 'p', clientId: 'CRM-LEAD-2026-00030', first_name: 'Secret' }] }
+  const fam = { id: 'PBA100010', cid: null, members: [{ key: 'p', clientId: 'PBA100010', first_name: 'Riya' }, { key: 'm2', clientId: 'PBA100011', first_name: 'Asha' }, { key: 'm3', investor: { cid: 'BA61234' } }] }
+  const other = { id: 'PBA100020', members: [{ key: 'p', clientId: 'PBA100020', first_name: 'Ramesh', last_name: 'Shah' }, { key: 'm2', clientId: 'PBA100021', cid: 'BA60001', first_name: 'Neha' }] }
+  const hidden = { id: 'PBA100030', members: [{ key: 'p', clientId: 'PBA100030', first_name: 'Secret' }] }
   const all = [fam, other, hidden]
   const canOpen = (c) => c !== hidden
   const name = (m) => [m.first_name, m.last_name].filter(Boolean).join(' ')
-  const formats = ['CRM-LEAD-2026-00014', ' crm-lead-2026-00014 ', 'BA060903', 'cid 60903', 'MH-PR-10234', 'CRM-LEAD-26-14', '12345', 'BA000012'].map(REF.looksLikeClientId)
-  const probs = [REF.referenceProblem(fam, ''), REF.referenceProblem(fam, 'MH-PR-10234'), REF.referenceProblem(fam, 'crm-lead-2026-00011'), REF.referenceProblem(fam, 'BA061234'), REF.referenceProblem(fam, 'CRM-LEAD-2026-00020')]
+  const formats = ['PBA100014', ' crm-lead-2026-00014 ', 'BA60903', 'cid 60903', 'MH-PR-10234', 'CRM-LEAD-26-14', '12345', 'BA00012'].map(REF.looksLikeClientId)
+  const probs = [REF.referenceProblem(fam, ''), REF.referenceProblem(fam, 'MH-PR-10234'), REF.referenceProblem(fam, 'crm-lead-2026-00011'), REF.referenceProblem(fam, 'BA61234'), REF.referenceProblem(fam, 'PBA100020')]
   const vis = REF.referenceView(all, 'crm-lead-2026-00021', canOpen, name)
-  const byCid = REF.referenceView(all, 'BA060001', canOpen, name)
-  const hid = REF.referenceView(all, 'CRM-LEAD-2026-00030', canOpen, name)
-  const none = REF.referenceView(all, 'CRM-LEAD-2026-09999', canOpen, name)
+  const byCid = REF.referenceView(all, 'BA60001', canOpen, name)
+  const hid = REF.referenceView(all, 'PBA100030', canOpen, name)
+  const none = REF.referenceView(all, 'PBA109999', canOpen, name)
   check(results, 'ST-REF-01 Client ID format, own family, visible / hidden / not found (rules)',
     formats.join() === 'true,true,true,true,false,false,false,false'
       && /Type the Client ID/.test(probs[0]) && /doesn't look like a Client ID/.test(probs[1]) && /someone in this record/.test(probs[2]) && /someone in this record/.test(probs[3]) && probs[4] === ''
@@ -97,7 +97,7 @@ const fx = await inPage(pIS, (db, S) => {
     const hid = t(() => R.setReference(fx.fam, 'p', fx.hidden))
     const hidView = R.lookupReference(fx.hidden)
     R.removeReference(fx.fam, 'p')
-    const none = t(() => R.setReference(fx.fam, 'p', 'BA099999'))
+    const none = t(() => R.setReference(fx.fam, 'p', 'BA99999'))
     R.removeReference(fx.fam, 'p')
     const own = t(() => R.setReference(fx.fam, 'p', fx.fam))
     const bad = t(() => R.setReference(fx.fam, 'p', 'MH-PR-10234'))
@@ -296,10 +296,10 @@ const fx = await inPage(pIS, (db, S) => {
 // ================================================================ Phase 3: Find any client
 // ST-SRCH-01 the index and the matching rules on their own, and the speed with 20,000 families
 {
-  const fam = (i, stage, extra = {}) => ({ id: `CRM-LEAD-2026-${String(i).padStart(5, '0')}`, familyId: `FAM-${1000 + i}`, stage, ...extra, members: [
-    { key: 'p', clientId: `CRM-LEAD-2026-${String(i).padStart(5, '0')}`, first_name: 'Ramesh', last_name: `Shah${i}`, relationship: 'Primary', contacts: [{ mobile: `98765${String(i).padStart(5, '0')}` }] },
-    { key: 'm1', clientId: `CRM-LEAD-2026-${String(i + 50000).padStart(5, '0')}`, cid: i === 3 ? 'BA060903' : null, first_name: 'Riya', last_name: `Shah${i}`, relationship: 'Daughter', contacts: [{ mobile: `91234${String(i).padStart(5, '0')}` }], referredBy: i === 4 ? { clientId: 'CRM-LEAD-2026-00002' } : undefined },
-    { key: 'm2', clientId: `CRM-LEAD-2026-${String(i + 70000).padStart(5, '0')}`, first_name: 'Inv', last_name: `Member${i}`, relationship: 'Spouse', investor: { cid: `BA000007${String(i).padStart(4, '0')}` }, contacts: [{ mobile: `99999${String(i).padStart(5, '0')}` }] },
+  const fam = (i, stage, extra = {}) => ({ id: `PBA${100000 + (i)}`, familyId: `FAM-${1000 + i}`, stage, ...extra, members: [
+    { key: 'p', clientId: `PBA${100000 + (i)}`, first_name: 'Ramesh', last_name: `Shah${i}`, relationship: 'Primary', contacts: [{ mobile: `98765${String(i).padStart(5, '0')}` }] },
+    { key: 'm1', clientId: `PBA${100000 + (i + 50000)}`, cid: i === 3 ? 'BA60903' : null, first_name: 'Riya', last_name: `Shah${i}`, relationship: 'Daughter', contacts: [{ mobile: `91234${String(i).padStart(5, '0')}` }], referredBy: i === 4 ? { clientId: 'PBA100002' } : undefined },
+    { key: 'm2', clientId: `PBA${100000 + (i + 70000)}`, first_name: 'Inv', last_name: `Member${i}`, relationship: 'Spouse', investor: { cid: `BA00007${String(i).padStart(4, '0')}` }, contacts: [{ mobile: `99999${String(i).padStart(5, '0')}` }] },
   ] })
   const all = [1, 2, 3, 4, 5].map((i) => fam(i, i === 5 ? 'Junk' : 'Lead'))
   const ix = SRCH.buildSearchIndex(all, { nameOnly: (c, m) => !!m.investor })
@@ -310,15 +310,15 @@ const fx = await inPage(pIS, (db, S) => {
     name: f('riya shah3'), anyOrder: f('Shah3 Riya'), prefix: f('ri sha'), primary: f('ramesh shah1'),
     id: f('crm-lead-2026-50002'), idPart: f('LEAD-2026-5000'), idDigits: f('50004'), cid: f('cid 60903'),
     mob: f('9123400001'), mob91: f('+91 91234 00001'), mob0: f('091234 00001'), mobPart: f('4000 01'),
-    family: f('fam-1003'), referrer: f('CRM-LEAD-2026-00002'),
-    hiddenById: f('CRM-LEAD-2026-00005'), hiddenByName: f('shah5'),
-    invByName: f('inv member2'), invByMobile: f('9999900002'), invByCid: f('BA070002'), short: f('r'), none: f('zzqx'),
+    family: f('fam-1003'), referrer: f('PBA100002'),
+    hiddenById: f('PBA100005'), hiddenByName: f('shah5'),
+    invByName: f('inv member2'), invByMobile: f('9999900002'), invByCid: f('BA70002'), short: f('r'), none: f('zzqx'),
   }
   const marks = SRCH.markParts('Riya Shah', 'shah ri', 'name').filter((p) => p.hit).map((p) => p.text).join('+')
   // speed: 10,000 families (30,000 people), built once, then a search per key press
   const big = Array.from({ length: 10000 }, (_, i) => fam(i + 10, 'Lead'))
   let t0 = performance.now(); const bix = SRCH.buildSearchIndex(big); const build = Math.round(performance.now() - t0)
-  const qs = ['ri', 'riya shah1234', '98765 01234', 'CRM-LEAD-2026-01234', 'fam-1234', '01234']
+  const qs = ['ri', 'riya shah1234', '98765 01234', 'PBA101234', 'fam-1234', '01234']
   for (const q of qs) SRCH.searchIndex(bix, q) // warm up once, as a page that has been searched in
   t0 = performance.now(); for (const q of qs) SRCH.searchIndex(bix, q); const per = (performance.now() - t0) / qs.length
   check(results, 'ST-SRCH-01 name (any order), Client ID (full, partial, CID), mobile (+91 / 0 / spaces), Family ID, referrer; scope; investor member by name only; fast (rules)',

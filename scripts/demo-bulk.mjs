@@ -118,7 +118,7 @@ function prospect(s, org) {
   const out = { clients: [], calls: [], activities: [], wa: [], emails: [], events: [], handovers: [] }
   const act = (clientId, at, actor, type, text) => out.activities.push({ id: `A-B${pad(a++, 6)}`, clientId, at, actor, type, text, bulk: 1 })
   function client(owner, stage, extra = {}) {
-    const p = person(); const [city, state] = pick(CITIES); const id = `CRM-LEAD-2026-${cn++}`
+    const p = person(); const [city, state] = pick(CITIES); const id = `PBA${100000 + cn++}`
     const m = { key: 'p', ...p, middle_name: '', language: weighted(LANGS), relationship: 'Primary', pan: '', date_of_birth: '', contacts: [{ id: `c-b${cn}`, type: 'Residence', mobile: mobile(), is_whatsapp: rnd() < 0.85 }], emails: rnd() < 0.45 ? [{ id: `e-b${cn}`, email: `${p.first_name}.${p.last_name}${cn % 97}@examplemail.in`.toLowerCase() }] : [], addresses: [], product: [...new Set([pick(PRODUCTS), ...(rnd() < 0.4 ? [pick(PRODUCTS)] : [])])], extra: { pan: '', nationality: 'Indian' }, city, state, clientId: id }
     const taken = NOW - int(10, 80) * DAY
     const c = { id, familyId: `FAM-B${fam++}`, stage, members: [m], poolState: null, inactiveUntil: null, batchOf: null, assignedTo: owner, takeoverDate: taken, lastCallAt: null, callStatus: null, unassignedSince: null, totalCalls: 0, source: weighted(SOURCES), importDate: taken - int(5, 200) * DAY, movedFrom: null, movedOn: null, movedBy: null, msgWindowUntil: null, replyWindowUntil: null, counters: { notConnected: 0, notInterested: 0, releases: 0, poolCalls: 0 }, ownershipHistory: [{ userId: owner, from: taken, to: null }], documents: [], createdAt: taken - int(5, 200) * DAY, prevOwner: owner, callLockBy: null, ownershipPending: null, bulk: 1, ...extra }
@@ -262,7 +262,7 @@ function poolCalls(ps) {
   for (const u of ps.users.filter((x) => x.role === 'IS' && x.availability !== 'Absent')) {
     const batch = []
     for (let i = 0; i < 25; i++) {
-      const p = person(); const [city, state] = pick(CITIES); const id = `CRM-LEAD-2026-${cn++}`; const since = NOW - int(5, 60) * DAY
+      const p = person(); const [city, state] = pick(CITIES); const id = `PBA${100000 + cn++}`; const since = NOW - int(5, 60) * DAY
       const c = { id, familyId: `FAM-B${cn}`, stage: 'Pool', members: [{ key: 'p', ...p, middle_name: '', language: weighted(LANGS), relationship: 'Primary', pan: '', date_of_birth: '', contacts: [{ id: `c-p${cn}`, type: 'Residence', mobile: mobile(), is_whatsapp: rnd() < 0.85 }], emails: [], addresses: [], product: [pick(PRODUCTS)], extra: { pan: '', nationality: 'Indian' }, city, state, clientId: id }],
         poolState: 'Active', inactiveUntil: null, batchOf: u.id, assignedTo: null, takeoverDate: null, lastCallAt: null, callStatus: null, unassignedSince: null, totalCalls: 0, source: weighted(SOURCES), importDate: since, movedFrom: null, movedOn: null, movedBy: null, msgWindowUntil: null, replyWindowUntil: null,
         counters: { notConnected: 0, notInterested: 0, releases: 0, poolCalls: 0 }, ownershipHistory: [], documents: [], createdAt: since, bulk: 1 }

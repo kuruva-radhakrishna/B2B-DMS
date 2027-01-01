@@ -89,7 +89,7 @@ export const PRODUCT_GROUPS = [
   { key: 'other', label: 'Others' },
 ]
 export const PRODUCT_INTEREST = [
-  { key: 'pi_mf_equity_hybrid', group: 'mf', label: 'MF Equity / Hybrid', name: 'Equity / Hybrid', short: 'MF Equity' },
+  { key: 'pi_mf_equity_hybrid', group: 'mf', label: 'MF Equity and Hybrid', name: 'Equity and Hybrid', short: 'MF Equity' },
   { key: 'pi_mf_debt', group: 'mf', label: 'MF Debt', name: 'Debt', short: 'MF Debt' },
   { key: 'pi_mf_sif', group: 'mf', label: 'MF SIF', name: 'SIF', short: 'MF SIF' },
   { key: 'pi_mf_gift_city', group: 'mf', label: 'MF Gift City', name: 'Gift City', short: 'MF Gift City' },
@@ -117,7 +117,7 @@ export const productWords = (m, field = 'short') => (m?.product || []).map((k) =
 
 // X06 Customer_Type - derived from PAN 4th letter (OPEN_QUESTIONS D4)
 export const CUSTOMER_TYPE_BY_PAN = {
-  P: 'Individual', C: 'Company', H: 'Hindu Undivided Family (HUF)', F: 'Firm / LLP', A: 'Association of Persons (AoP)',
+  P: 'Individual', C: 'Company', H: 'Hindu Undivided Family (HUF)', F: 'Firm or LLP', A: 'Association of Persons (AoP)',
   B: 'Body of Individuals (BOI)', T: 'Trust (AOP Trust)', G: 'Government Agency', L: 'Local Authority', J: 'Artificial Juridical Person',
 }
 

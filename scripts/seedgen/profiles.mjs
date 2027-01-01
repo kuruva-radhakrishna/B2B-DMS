@@ -27,7 +27,7 @@ const money = (cr) => (cr < 1 ? `₹${Math.round(cr * 10) * 10} Lakh` : `₹${cr
 function build(c, R) {
   const extra = c.members[0].extra || {}
   const hasArn = !!extra.arn
-  const arnStatus = hasArn ? 'Yes' : R.weighted([['No', 65], ['In Process (NISM)', 35]])
+  const arnStatus = hasArn ? 'Yes' : R.weighted([['No', 65], ['In Process', 35]])
   const main = hasArn
     ? 'Mutual Fund Distributor'
     : R.weighted([['Insurance Distributor', 24], ['Chartered Accountant', 14], ['Tax Consultant', 10], ['Loan Distributor', 10], ['Post Office Distributor', 8], ['Service in Financial Industry', 9], ['Service in Other Industry', 7], ['Homemaker', 6], ['Retired', 5], ['Stock Broker (Sub-Broker)', 4], ['Company Secretary', 1], ['Advocate', 1], ['Student', 1]])
@@ -35,10 +35,10 @@ function build(c, R) {
   if (hasArn && R.chance(0.45)) tags.add(R.weighted([['Insurance Distributor', 45], ['Chartered Accountant', 18], ['Tax Consultant', 12], ['Stock Broker (Sub-Broker)', 12], ['Post Office Distributor', 8], ['Loan Distributor', 5]]))
   const profiles = BA_PROFILES.filter((p) => tags.has(p))
   const fresher = main === 'Student' || (!hasArn && R.chance(0.15))
-  const practiceType = fresher ? 'Fresher / Starting New'
+  const practiceType = fresher ? 'Fresher'
     : main.startsWith('Service') ? 'Working Professional'
-      : ['Homemaker', 'Retired'].includes(main) ? 'Part-time / Side Business'
-        : R.weighted([['Full-time Advisor', 80], ['Part-time / Side Business', 20]])
+      : ['Homemaker', 'Retired'].includes(main) ? 'Part-time'
+        : R.weighted([['Full-time Advisor', 80], ['Part-time', 20]])
 
   // one size band drives the client count and the AUM; the Business Entity card, where filled, is kept in step
   const fromAum = AUM_LABELS.indexOf(extra.aum_elsewhere_range); const fromCount = COUNT_LABELS.indexOf(extra.client_count_range)
@@ -54,10 +54,10 @@ function build(c, R) {
 
   const stock = tags.has('Stock Broker (Sub-Broker)'); const insurer = tags.has('Insurance Distributor'); const postal = tags.has('Post Office Distributor')
   const segments = new Set(fresher ? [] : ['Retail'])
-  if (!fresher && band >= 2) segments.add('HNI / Ultra HNI')
+  if (!fresher && band >= 2) segments.add('HNI')
   if (band >= 2 && R.chance(0.3)) segments.add('NRI')
-  if (band >= 3 && R.chance(0.6)) segments.add('Corporate / Trusts')
-  if (postal && R.chance(0.6)) segments.add('Govt Employees')
+  if (band >= 3 && R.chance(0.6)) segments.add('Corporates and Trusts')
+  if (postal && R.chance(0.6)) segments.add('Government Employees')
   const mfClient = hasArn ? 'Yes' : 'No'
   const corporateFd = R.weighted([['Yes', 30], ['No', 62], ['Direct Only', 8]])
   const bankFdClient = yesNo(R, 0.3)
@@ -67,20 +67,20 @@ function build(c, R) {
   if (hasArn && R.chance(0.25)) brokers.add(R.pick(PLATFORMS))
   if (stock) brokers.add(R.pick(STOCK_BROKERS))
 
-  const gaps = ['Fixed Income (FI)', 'NCDs', 'RBI Bonds', 'Gift City / SIF']
+  const gaps = ['Fixed Income', 'NCDs', 'RBI Bonds', 'GIFT City', 'SIF']
   if (corporateFd === 'No') gaps.push('Corporate FD')
   if (bonds54Ec === 'No') gaps.push('54 EC Bonds')
   if (bankFdClient === 'No') gaps.push('Bank FD')
   if (mfClient === 'No') gaps.push('Mutual Funds')
   const pitchGaps = R.some(PITCH_GAPS.filter((g) => gaps.includes(g)), R.int(1, 3))
-  const actions = ['Personalized Flyers', 'Online Portal / NSE Access', 'Product / NISM Training', 'Physical / Offline Meet', ...(brokers.size ? ['Brokerage / Commission Chart', 'Change of Broker (COB)'] : [])]
+  const actions = ['Personalized Flyers', 'Portal Access', 'Training', 'In-Person Meeting', ...(brokers.size ? ['Commission Chart', 'Change of Broker'] : [])]
   const wanted = new Set(R.some(actions, R.int(0, 2)))
-  if (arnStatus === 'In Process (NISM)') wanted.add('Product / NISM Training')
-  const brokerPainPoint = brokers.size ? R.weighted([['None', 40], ['Poor Service / Support', 20], ['Low Commission', 18], ['No Fixed Income Desk', 10], ['No Online Portal', 6], ['Limited AMCs', 6]]) : 'None'
-  if (brokerPainPoint === 'No Fixed Income Desk' && !pitchGaps.includes('Fixed Income (FI)')) pitchGaps.unshift('Fixed Income (FI)')
+  if (arnStatus === 'In Process') wanted.add('Training')
+  const brokerPainPoint = brokers.size ? R.weighted([['None', 40], ['Poor Service', 20], ['Low Commission', 18], ['No Fixed Income Desk', 10], ['No Online Portal', 6], ['Limited AMCs', 6]]) : 'None'
+  if (brokerPainPoint === 'No Fixed Income Desk' && !pitchGaps.includes('Fixed Income')) pitchGaps.unshift('Fixed Income')
 
   const scale = fresher ? 'Starting out, no book yet.' : `Around ${clientCount} clients, about ${practiceAum} AUM.`
-  const remarks = R.chance(0.55) ? `${scale} ${R.pick(['Interested in', 'Asked about', 'Open to adding'])} ${pitchGaps[0]}.${brokerPainPoint === 'None' ? '' : ` Current broker issue: ${brokerPainPoint.toLowerCase()}.`}${arnStatus === 'In Process (NISM)' ? ' NISM exam pending.' : ''}` : ''
+  const remarks = R.chance(0.55) ? `${scale} ${R.pick(['Interested in', 'Asked about', 'Open to adding'])} ${pitchGaps[0]}.${brokerPainPoint === 'None' ? '' : ` Current broker issue: ${brokerPainPoint.toLowerCase()}.`}${arnStatus === 'In Process' ? ' NISM exam pending.' : ''}` : ''
 
   return {
     profiles,
@@ -91,7 +91,7 @@ function build(c, R) {
       mfPersonal: hasArn ? R.weighted([['ARN', 70], ['Direct', 15], ['None', 10], ['Family ARN', 5]]) : R.weighted([['None', 45], ['Direct', 25], ['Broker', 20], ['Family ARN', 10]]),
       corporateFd, directFd: yesNo(R, 0.15), bankFdClient, bankFdPersonal: yesNo(R, 0.55), bonds54Ec,
       broking: stock ? 'Yes' : yesNo(R, 0.06), postOffice: postal ? 'Yes' : yesNo(R, 0.08),
-      insuranceTypes: insurer ? R.some(INSURANCE_TYPES, R.int(1, 3)) : R.chance(0.15) ? ['LI'] : [],
+      insuranceTypes: insurer ? R.some(INSURANCE_TYPES, R.int(1, 3)) : R.chance(0.15) ? ['Life'] : [],
       brokers: REGISTERED_BROKERS.filter((b) => brokers.has(b)), pitchGaps, requestedActions: REQUESTED_ACTIONS.filter((a) => wanted.has(a)),
       brokerPainPoint, remarks,
     },

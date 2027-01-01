@@ -4,7 +4,7 @@ import path from 'node:path'
 import { launch, login, P, I, SHOTS, QA_DIR } from './lib.mjs'
 const browser = await launch()
 const errs = []; const results = []
-const SITES = [[P, 'P', ['/prospects', '/investor-family', '/record/CRM-LEAD-2026-00014?tab=data', '/calendar', '/dashboard']], [I, 'I', ['/investors', '/record/BA060902?tab=data', '/calendar', '/dashboard']]]
+const SITES = [[P, 'P', ['/prospects', '/investor-family', '/record/PBA100014?tab=data', '/calendar', '/dashboard']], [I, 'I', ['/investors', '/record/BA60902?tab=data', '/calendar', '/dashboard']]]
 for (const [base, tag, routes] of SITES) for (const [w, h] of [[1024, 768], [768, 1024], [390, 844]]) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h } })
   const p = await ctx.newPage(); p.on('pageerror', (e) => errs.push(`${tag} ${w}: ${e.message}`))

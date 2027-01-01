@@ -1,13 +1,13 @@
 // Referred by (docs/SEARCH_TAGS_DATA.md): the Client ID of the client who referred a person. Pure rules shared
 // by both websites; the services (apps/*/src/services/reference.js) add the database, access and the Activity log.
 //
-// Client IDs in this system (product owner, 23 Dec 2026, clash 1):
-//   CRM-LEAD-2026-00014  every person, in both websites (the primary's is also the record's ID)
-//   BA060903             an investor's Transaction Platform ID (Investor DMS)
+// Client IDs in this system (product owner, 23 Dec 2026, clash 1; formats 31 Dec 2026):
+//   PBA100014  an unregistered client: PBA + the 1-lakh series (the primary's is also the record's ID)
+//   BA60903    a registered BA's code: BA + the ten-thousand series (Transaction Platform ID)
 // Both are accepted in both websites, because the referrer may be a client of the other website.
 
-export const CLIENT_ID_FORMATS = [/^CRM-LEAD-\d{4}-\d{5}$/, /^BA\d{6}$/]
-export const CLIENT_ID_EXAMPLE = 'CRM-LEAD-2026-00014 or BA060903'
+export const CLIENT_ID_FORMATS = [/^PBA\d{6}$/, /^BA\d{5}$/]
+export const CLIENT_ID_EXAMPLE = 'PBA100014 or BA60903'
 
 /** What the user typed, as a Client ID: no spaces, capitals. */
 export const cleanClientId = (v) => String(v ?? '').replace(/\s+/g, '').toUpperCase()

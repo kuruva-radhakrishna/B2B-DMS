@@ -17,7 +17,7 @@ export function raiseException(type, text, refs = {}) {
   if (refs.ref && s.exceptions.some((e) => !e.resolved && e.type === type && e.ref === refs.ref)) return null
   const e = { id: s.nextId('EXC'), type, text, at: now(), resolved: false, ...refs }
   s.exceptions.unshift(e)
-  notify(admins(), 'EXC', `${type}: ${text}`)
+  notify(admins(), 'EXC', `${type}: ${text}`, { path: '/exceptions' })
   return e
 }
 export function resolveException(id, note = '') {
@@ -72,7 +72,7 @@ async function platformStatus(cids) {
   return { invStatus: active ? 'Active' : 'Inactive', invClockStart: last.date, lastInvDate: last.date, lastInvProduct: last.product, lastInvAmount: last.amount, aum, totalInvested: total || null, invested: aum ? Math.min(total || aum, aum) : null, ...(lapsed ? { reassignedUntil: addMonths(now(), LIMITS.REASSIGNED_INACTIVE_MONTHS) } : {}) }
 }
 
-const STATUS_UNKNOWN = 'Platform status unknown'
+export const STATUS_UNKNOWN = 'Platform status unknown'
 const statusHeld = (handoverId) => db().exceptions.filter((e) => !e.resolved && e.type === STATUS_UNKNOWN && e.ref === handoverId)
 
 function blankGroup(id, familyId, platformFamilyId) {

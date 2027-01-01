@@ -17,7 +17,7 @@ watch(groups, (g) => { const other = tab.value === 'one' ? 'many' : 'one'; if (!
 const shown = computed(() => groups.value[tab.value])
 const f = computed(() => meetingFigures(shown.value))
 const figures = computed(() => [
-  { key: 'invited', label: tab.value === 'one' ? 'Meetings set up' : 'Times registered / invited', value: f.value.invited },
+  { key: 'invited', label: tab.value === 'one' ? 'Meetings set up' : 'Times invited', value: f.value.invited },
   { key: 'attended', label: 'Times attended', value: f.value.attended },
   { key: 'rate', label: 'Attendance rate', value: f.value.rate == null ? '-' : `${f.value.rate}%`, sub: f.value.past ? `of ${f.value.past} past meeting${f.value.past === 1 ? '' : 's'}` : 'No past meetings' },
   { key: 'time', label: 'Total time attended', value: f.value.time },
@@ -51,7 +51,7 @@ const bar = { attended: 'bg-surface-green-7', live: 'bg-surface-blue-7', progres
         <thead class="bg-surface-gray-2 text-ink-gray-6">
           <tr class="whitespace-nowrap">
             <th class="px-2.5 py-2 font-medium">Meeting</th><th class="px-2.5 py-2 font-medium">Type</th><th class="px-2.5 py-2 font-medium">Date</th><th class="px-2.5 py-2 font-medium">Status</th>
-            <th class="px-2.5 py-2 font-medium">Attended / total</th><th class="px-2.5 py-2 font-medium">Join → Leave</th><th class="px-2.5 py-2 font-medium">{{ tab === 'one' ? 'Set up by' : 'Invited by' }}</th>
+            <th class="px-2.5 py-2 font-medium">Attended</th><th class="px-2.5 py-2 font-medium">Join → Leave</th><th class="px-2.5 py-2 font-medium">{{ tab === 'one' ? 'Set up by' : 'Invited by' }}</th>
           </tr>
         </thead>
         <tbody>
