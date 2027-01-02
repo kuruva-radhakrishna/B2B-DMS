@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="./favicon-idms.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MH Registered B2B</title>
+    <script>window.__DMS_APP__="./assets/index-CvSnnppC.js"</script>
+<script>// GitHub Pages demo: put the demo's service worker in charge of this page, then start the website.
+(function () {
+  var app = document.getElementById('app')
+  function note(t) { if (app) app.innerHTML = '<div style="font:15px system-ui,sans-serif;color:#555;padding:48px;text-align:center">' + t + '</div>' }
+  function start() {
+    // a stylesheet whose download was interrupted (e.g. a network blip on the very first visit): fetch it again
+    Array.prototype.forEach.call(document.querySelectorAll('link[rel=stylesheet]'), function (l) {
+      if (!l.sheet) { var c = l.cloneNode(); c.href = l.href + (l.href.indexOf('?') < 0 ? '?' : '&') + 'retry=1'; l.parentNode.insertBefore(c, l.nextSibling) }
+    })
+    var s = document.createElement('script'); s.type = 'module'; s.src = window.__DMS_APP__; document.head.appendChild(s)
+  }
+  if (!('serviceWorker' in navigator)) return note('This demo needs a current browser (Chrome, Edge, Firefox or Safari), outside private browsing.')
+  note('Loading the DMS demo…')
+  navigator.serviceWorker.register('../sw.js', { scope: '../' }).then(function () {
+    if (navigator.serviceWorker.controller) return start()
+    navigator.serviceWorker.addEventListener('controllerchange', start, { once: true })
+    // a hard refresh (Ctrl+Shift+R) skips the worker: reload once normally
+    navigator.serviceWorker.ready.then(function () {
+      setTimeout(function () {
+        if (navigator.serviceWorker.controller) return
+        if (sessionStorage.getItem('dms-sw-reload')) return note('Please refresh the page once (F5).')
+        sessionStorage.setItem('dms-sw-reload', '1'); location.reload()
+      }, 2500)
+    })
+  }).catch(function (e) { note('The demo could not start: ' + (e && e.message ? e.message : e)) })
+})()
+</script>
+    <link rel="modulepreload" crossorigin href="./assets/runtime-core.esm-bundler-BTaq13eA.js">
+    <link rel="modulepreload" crossorigin href="./assets/rules-CkGW3ybK.js">
+    <link rel="modulepreload" crossorigin href="./assets/site-Dnvqk_Zy.js">
+    <link rel="modulepreload" crossorigin href="./assets/db-q67FYVVx.js">
+    <link rel="modulepreload" crossorigin href="./assets/lifecycle-TmKDShyS.js">
+    <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-XKyaHtl9.js">
+    <link rel="modulepreload" crossorigin href="./assets/sync-Dm9pwjJM.js">
+    <link rel="modulepreload" crossorigin href="./assets/approvals-BhQ3iI08.js">
+    <link rel="modulepreload" crossorigin href="./assets/bridge-ZO7-7rGx.js">
+    <link rel="modulepreload" crossorigin href="./assets/hub-BEkcBMye.js">
+    <link rel="modulepreload" crossorigin href="./assets/lnd-D3_TBfpQ.js">
+    <link rel="modulepreload" crossorigin href="./assets/broadcasts-Cu-jsCRx.js">
+    <link rel="modulepreload" crossorigin href="./assets/work-DiYe9ogc.js">
+    <link rel="modulepreload" crossorigin href="./assets/callView-DXvH_Bnc.js">
+    <link rel="modulepreload" crossorigin href="./assets/investorSignals-DHiDGTnL.js">
+    <link rel="modulepreload" crossorigin href="./assets/rules-BscvJNe1.js">
+    <link rel="modulepreload" crossorigin href="./assets/admin-DHilpb-R.js">
+    <link rel="modulepreload" crossorigin href="./assets/portfolio--k1HYrEI.js">
+    <link rel="modulepreload" crossorigin href="./assets/labels-BoU08aNW.js">
+    <link rel="modulepreload" crossorigin href="./assets/meetings-Bpg1vFgU.js">
+    <link rel="modulepreload" crossorigin href="./assets/dashboard-BHA8e6rj.js">
+    <link rel="modulepreload" crossorigin href="./assets/demoClock-jMQMSF5B.js">
+    <link rel="modulepreload" crossorigin href="./assets/inbox-C3X5bmT3.js">
+    <link rel="modulepreload" crossorigin href="./assets/exceptions-Civk8D-9.js">
+    <link rel="modulepreload" crossorigin href="./assets/tags-CCH51aAK.js">
+    <link rel="modulepreload" crossorigin href="./assets/search-bwl1fAe4.js">
+    <link rel="modulepreload" crossorigin href="./assets/settings-Dg7pM7I2.js">
+    <link rel="modulepreload" crossorigin href="./assets/reference-CfNxBdiC.js">
+    <link rel="modulepreload" crossorigin href="./assets/userMgmt-DUyFLmfX.js">
+    <link rel="modulepreload" crossorigin href="./assets/TooltipBubble-C6pEjU6n.js">
+    <link rel="modulepreload" crossorigin href="./assets/src-DVDiADrm.js">
+    <link rel="modulepreload" crossorigin href="./assets/Button-B20W6_KY.js">
+    <link rel="modulepreload" crossorigin href="./assets/InputError-CQtVOLRu.js">
+    <link rel="modulepreload" crossorigin href="./assets/TextInput-DjF3qdAH.js">
+    <link rel="modulepreload" crossorigin href="./assets/ItemListRow-CZjTr7QY.js">
+    <link rel="modulepreload" crossorigin href="./assets/Popover-MyNNWe0X.js">
+    <link rel="modulepreload" crossorigin href="./assets/Checkbox-CASjBxxD.js">
+    <link rel="modulepreload" crossorigin href="./assets/DateRangePicker-DbpZ67r-.js">
+    <link rel="modulepreload" crossorigin href="./assets/Dialog-D45SZvjg.js">
+    <link rel="modulepreload" crossorigin href="./assets/Select-Dw_fn1XK.js">
+    <link rel="modulepreload" crossorigin href="./assets/FormControl-_SZeBQb6.js">
+    <link rel="modulepreload" crossorigin href="./assets/ErrorMessage-CfAdcNwp.js">
+    <link rel="modulepreload" crossorigin href="./assets/dialog-DTA3F73L.js">
+    <link rel="modulepreload" crossorigin href="./assets/mh-logo-CJVCVfuK.js">
+    <link rel="modulepreload" crossorigin href="./assets/Switch-NUzh387F.js">
+    <link rel="modulepreload" crossorigin href="./assets/Dropdown-BQI4pljc.js">
+    <link rel="modulepreload" crossorigin href="./assets/Tooltip-CanRP8lq.js">
+    <link rel="modulepreload" crossorigin href="./assets/Badge-DTSHK9E3.js">
+    <link rel="modulepreload" crossorigin href="./assets/tags-DugQiif4.js">
+    <link rel="modulepreload" crossorigin href="./assets/TabButtons-DrCFTED-.js">
+    <link rel="modulepreload" crossorigin href="./assets/Dialog-CG5fiGZP.js">
+    <link rel="modulepreload" crossorigin href="./assets/DataSelect-u_G7T624.js">
+    <link rel="modulepreload" crossorigin href="./assets/MeetingFiles-CQ6kyFhp.js">
+    <link rel="modulepreload" crossorigin href="./assets/PersonTip-BPxYM_cP.js">
+    <link rel="modulepreload" crossorigin href="./assets/timeOptions-w09xm1dQ.js">
+    <link rel="modulepreload" crossorigin href="./assets/EventModal-Cmi6dlrm.js">
+    <link rel="modulepreload" crossorigin href="./assets/theme-DxumY6f1.js">
+    <link rel="stylesheet" crossorigin href="./assets/src-BB6Plrht.css">
+    <link rel="stylesheet" crossorigin href="./assets/Button-sl5_dPB1.css">
+    <link rel="stylesheet" crossorigin href="./assets/Popover-CZqEOzWA.css">
+    <link rel="stylesheet" crossorigin href="./assets/DateRangePicker-BJAbHxUQ.css">
+    <link rel="stylesheet" crossorigin href="./assets/Dialog-DnXSzL2x.css">
+    <link rel="stylesheet" crossorigin href="./assets/Select-D18h5k-5.css">
+    <link rel="stylesheet" crossorigin href="./assets/Dropdown-tz30MEkn.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-K-Xz3Smo.css">
+  </head>
+  <body>
+    <div id="app"></div>
+  </body>
+</html>

@@ -1,0 +1,1 @@
+var e={key:`prospect`,name:`Prospect B2B`,title:`MH Prospect B2B`,badge:`PROSPECT B2B`,sessionKey:`mh-pdms-session`,home:`/prospects`,homeLabel:`Prospects`,homeIcon:`lucide-users`,loginTitle:`Login`,other:`Registered B2B`};export{e as t};

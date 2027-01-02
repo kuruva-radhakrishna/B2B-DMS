@@ -1,0 +1,1 @@
+var e=e=>({Investor:`Registered BA`,Unassigned:`Inactive BA Queue`,Registered:`Registered`})[e]??e,t=e=>({IS:`RM`,LND:`L&D Trainer`,LNDL:`L&D Lead`})[e]??e;export{e as n,t};
