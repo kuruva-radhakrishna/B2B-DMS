@@ -200,8 +200,8 @@ export const USER_SWITCHES = [
 export const DEFAULT_SWITCHES = {
   IS: { dms: true, wa_template: true, wa_custom: false, wa_document: true, email_template: true, email_custom: false, create_prospect: true, play_recordings: false, create_meeting_link: true },
   TL: { dms: true, wa_template: true, wa_custom: false, wa_document: true, email_template: true, email_custom: false, create_prospect: true, play_recordings: true, create_meeting_link: true },
-  VP: { dms: true, wa_template: true, wa_custom: false, wa_document: true, email_template: true, email_custom: false, create_prospect: true, play_recordings: true, create_meeting_link: true }, // own (personal) Prospects only
-  President: { dms: true, wa_template: true, wa_custom: false, wa_document: true, email_template: true, email_custom: false, create_prospect: true, play_recordings: true, create_meeting_link: true }, // own (personal) Prospects only
+  VP: { dms: true, wa_template: true, wa_custom: false, wa_document: true, email_template: true, email_custom: false, create_prospect: false, play_recordings: true, create_meeting_link: true }, // switched on: own (personal) Prospects only
+  President: { dms: true, wa_template: true, wa_custom: false, wa_document: true, email_template: true, email_custom: false, create_prospect: false, play_recordings: true, create_meeting_link: true }, // switched on: own (personal) Prospects only
   // L&D users own no records and send nothing from records (B2B_08 §15): messaging switches off, the L&D switch on
   LND: { dms: true, wa_template: false, wa_custom: false, wa_document: false, email_template: false, email_custom: false, create_prospect: false, play_recordings: false, create_meeting_link: true, lnd_manage: true },
   LNDL: { dms: true, wa_template: false, wa_custom: false, wa_document: false, email_template: false, email_custom: false, create_prospect: false, play_recordings: true, create_meeting_link: true, lnd_manage: true },

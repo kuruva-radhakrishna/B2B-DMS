@@ -58,6 +58,19 @@ export async function assertCreatable(members, exceptClientId = null) {
   for (const v of values) screened.set(normalize(v), now())
 }
 
+/** The same numbers and PANs on both? */
+export const sameValues = (a, b) => JSON.stringify(f3Values(a).map(normalize).sort()) === JSON.stringify(f3Values(b).map(normalize).sort())
+/** An approver corrected a new Prospect's number or PAN: the same checks as when it was sent, without its own request. */
+export async function assertApprovable(members) {
+  const values = f3Values(members)
+  if (values.some((v) => isDnd(v))) throw new RuleError(FAMILY_BLOCK_MSG)
+  assertNoDuplicate(members, null, { pending: false })
+  const res = await numberCheck(values, 'new Prospect corrected by the approver')
+  if (!res.ok) throw new RuleError('The number check is not available right now. Nothing was approved. Try again later.')
+  if (values.some((v) => res.yes.has(normalize(v)))) throw new RuleError(FAMILY_BLOCK_MSG)
+  for (const v of values) screened.set(normalize(v), now())
+}
+
 /** OS-22 (B2B_X07): shown when a Pool batch can't be checked. */
 export const POOL_DOWN_MSG = 'The Pool is temporarily unavailable. Please work your Prospects and Leads.'
 const valuesOf = (c) => c.members.flatMap((m) => [...(m.contacts || []).map((x) => x.mobile), m.pan || m.extra?.pan]).filter(Boolean)
@@ -99,6 +112,7 @@ export async function screenBatch(userId) {
 export async function screenImport(values) {
   const internal = new Set(values.filter((v) => isDnd(v)).map(normalize))
   const res = await numberCheck(values, 'Data Import')
-  if (!res.ok) throw new RuleError(CHECK_DOWN_MSG)
+  if (!res.ok || res.off) // switched off = not checked: nothing goes in, as with new batches
+    throw new RuleError(CHECK_DOWN_MSG)
   return new Set([...internal, ...res.yes])
 }

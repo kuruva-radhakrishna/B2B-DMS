@@ -388,6 +388,7 @@ function scopeTo(uid) { set({ scope: `user:${uid}` }); document.querySelector('[
     <!-- requests waiting for this person, oldest first: a click on a row opens the record; approve or reject right here,
          one by one or all at once -->
     <Dialog v-if="requests" v-model:open="reqOpen" :title="`Requests (${requests.waiting.length})`" size="2xl">
+      <div v-if="requests.all" class="-mt-1 mb-3 flex justify-end"><Button size="sm" variant="ghost" label="See all requests" data-testid="dash-requests-see-all" @click="goTo(requests.all)" /></div>
       <div v-if="!requests.waiting.length" class="flex flex-col items-center py-10 text-center">
         <span class="mb-2 flex size-10 items-center justify-center rounded-full bg-surface-gray-2 text-ink-gray-5"><span class="lucide-inbox size-5" /></span>
         <p class="text-base text-ink-gray-8">All caught up</p>

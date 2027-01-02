@@ -9,7 +9,7 @@ import { relativeTime } from '@mh/core-ui/meet/time.js'
 import { useDb } from '@/stores/db'
 import { LIVE_RULES, LIVE_GROUPS, liveStateOf, liveLine } from '@mh/core-ui/meet/live.js'
 import { SITE } from '@/site'
-import { hasSwitch, isAdmin, approvalChain } from '@/services/access'
+import { hasSwitch, isAdmin, approvalChain, mayManageEvent } from '@/services/access'
 import { api as hubApi, library as hubLibrary, loadLibrary } from '@mh/core-ui/content/hub.js'
 import { notify } from '@/services/notify'
 import { transact } from '@/stores/sync'
@@ -377,13 +377,7 @@ export const externalRef = (clientId, memberKey) => `${SITE.key}:${clientId}:${m
 const nameParts = (m) => ({ firstName: m.first_name || fullName(m) || 'Guest', lastName: [m.middle_name, m.last_name].filter(Boolean).join(' ') })
 
 /** Can the signed-in user work on this event (its creator, the client's IS, the people above them, Admin)? */
-export function canManageEvent(e) {
-  const me = db().sessionUserId; if (!me || !e) return false
-  if (isAdmin() || e.createdBy === me) return true
-  const c = e.clientId ? db().clientById(e.clientId) : null
-  if (!c) return (e.attendees || []).includes(me)
-  return c.assignedTo === me || (!!c.assignedTo && approvalChain(c.assignedTo).includes(me)) || (!!e.createdBy && approvalChain(e.createdBy).includes(me))
-}
+export const canManageEvent = (e) => mayManageEvent(e)
 
 // ---------------------------------------------------------------- bulk meet invitations (§4.1)
 const liveInvite = (i) => i.state !== 'cancelled'
@@ -535,6 +529,16 @@ export async function cancelReleasedRegistrations() {
     if (r.ok && stored) stored.servicePending = false
   }
 }
+/** Google Meet meetings closed because their client left the RM (release, Junk, registration: lifecycle.js closeFutureEvents) are
+ *  cancelled at the meeting service too; tried again until it answers. */
+export async function cancelClosedMeetings() {
+  for (const id of db().events.filter((e) => e.meeting?.servicePending).map((e) => e.id)) {
+    const e = db().events.find((x) => x.id === id); if (!e) continue
+    const r = e.meeting.providerId ? await MC.cancelOneToOneMeeting(e.meeting.providerId) : ok()
+    const stored = db().events.find((x) => x.id === id)
+    if (stored?.meeting && (r.ok || ['MEET_CANCELLED', 'MEET_NOT_FOUND'].includes(r.code))) stored.meeting = { ...stored.meeting, servicePending: false }
+  }
+}
 /** Events saved with "date to be announced" by this user, to link once Admin creates a meet (§4.1.1). */
 export const tbaEvents = (userId = db().sessionUserId) => db().events.filter((e) => !e.cancelled && e.meeting?.kind === 'monthly' && e.meeting.tba && e.createdBy === userId)
 export async function linkTbaEvent(e, meetId) {
@@ -675,6 +679,7 @@ export async function cancelMeetingEvent(e, reason) {
     if (!r.ok && r.code !== 'MEET_CANCELLED') return r
     notify(e.attendees.filter((id) => id !== db().sessionUserId), 'MEET-CANCELLED', `The 1-1 meeting with ${(e.clientNames || [])[0] || clientName(db().clientById(e.clientId))} on ${meetDate(e.start)} was cancelled.`, { path: `/record/${e.clientId}`, query: { tab: 'events' } }, null, { tab: 'Events' }) // copy: docs/COPY_FOR_APPROVAL.md
   }
+  if (kind === 'in_person' || (e.type === 'In-Person Meeting' && !e.meeting?.providerId)) notify((e.attendees || []).filter((id) => id !== db().sessionUserId), 'MEET-CANCELLED', `The in-person meeting with ${(e.clientNames || [])[0] || clientName(db().clientById(e.clientId))} on ${meetDate(e.start)} was cancelled.`, { path: `/record/${e.clientId}`, query: { tab: 'events' } }, null, { tab: 'Events' })
   Object.assign(e, { cancelled: true, closedReason: reason.trim(), closedAt: Date.now(), cancelledBy: db().sessionUserId })
   if (e.clientId) db().addActivity(e.clientId, 'meeting', `cancelled the meeting "${e.title}": ${reason.trim()}`)
   publishBusy()
@@ -858,8 +863,11 @@ function applyMeetChanges(prev, next) {
           const invs = byOwner.get(owner) || []
           const names = [...new Set(invs.map((i) => fullName(memberOf(db().clientById(i.clientId), i.memberKey))).filter(Boolean))]
           const text = invs.length ? (sent ? `${when} Your ${invs.length} registered client${invs.length === 1 ? ' was' : 's were'} told automatically.` : `${when} Tell your ${invs.length} registered client${invs.length === 1 ? '' : 's'}: ${joinNames(names)}.`)
-            : `${when} ${interested.get(owner)} of your client group${interested.get(owner) === 1 ? ' was' : 's were'} interested in it.`
-          notify(owner, 'MEET-CANCELLED', text, null, invs.map((i) => i.id)) // copy: docs/COPY_FOR_APPROVAL.md
+            : `${when} ${interested.get(owner)} of your clients ${interested.get(owner) === 1 ? 'was' : 'were'} interested in it.`
+          // opens the client whose registration was cancelled; with several, one button each (2 Jan 2027: it opened nothing)
+          const toTell = [...new Set(invs.map((i) => i.clientId))]
+          const evTab = (id) => ({ path: `/record/${id}`, query: { tab: 'events' } })
+          notify(owner, 'MEET-CANCELLED', text, toTell.length ? evTab(toTell[0]) : null, null, { tab: 'Events', ...(toTell.length > 1 ? { actions: toTell.slice(0, 5).map((id) => ({ label: clientName(db().clientById(id)), to: evTab(id) })) } : {}) }) // copy: docs/COPY_FOR_APPROVAL.md
         }
       }
       continue
@@ -894,7 +902,7 @@ function applyMeetChanges(prev, next) {
 const meetAudience = (m) => db().users.filter((u) => u.active !== false && meetVisibleTo(m, u.id) && !String(m.createdBy || '').includes(u.mhf_id)).map((u) => u.id).sort()
 function newMeetText(m) {
   const rem = (m.schedule || []).filter((i) => i.kind === 'isReminder' && i.on).sort((a, b) => a.at - b.at)[0]
-  return `${m.type} meet '${m.topic}' on ${dayMonth(m.start)}, ${clock12(m.start)} IST${m.seriesId ? ` (${ruleText(m.recurrence).toLowerCase()})` : ''}. Tick "Interested in …" on a client's event to add them.${rem ? ` You'll be reminded on ${dayMonth(rem.at)}.` : ''}`
+  return `${m.type} meet '${m.topic}' on ${dayMonth(m.start)}, ${clock12(m.start)} IST${m.seriesId ? ` (${ruleText(m.recurrence).toLowerCase()})` : ''}. To add a client, open their Events tab, press Schedule an Event and choose the type Bulk Meet.${rem ? ` You'll be reminded on ${dayMonth(rem.at)}.` : ''}`
 }
 /** What changed in a meet, in the words employees need (copy: docs/COPY_FOR_APPROVAL.md). Messages and the schedule are Admin's and not listed. */
 function meetChanges(old, m) {
@@ -1755,8 +1763,8 @@ export function interestBlock(c) {
   if (!c) return 'Choose the client.'
   if (['Pool', 'Registered', 'Junk'].includes(c.stage)) return 'Bulk meets are not available for this record.'
   const people = peopleOf(c)
-  if (!people.length) return 'Nobody in this group can be invited from this website.'
-  if (people.every((m) => m.noMeetInvites)) return "Everyone in this group doesn't want meet invitations." // DECISION-MEET-04 (default, confirm)
+  if (!people.length) return 'This client cannot be invited from this website.'
+  if (people.every((m) => m.noMeetInvites)) return "This client doesn't want meet invitations." // DECISION-MEET-04 (default, confirm)
   return null
 }
 /**

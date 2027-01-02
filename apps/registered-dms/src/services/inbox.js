@@ -48,6 +48,7 @@ function toMember(p, key) {
     addresses: (p.addresses || []).map((a, i) => ({ id: `a${Date.now()}${seq}${i}`, ...a })),
     product: [...new Set((p.productInterest || []).map((l) => (/^Others: /.test(l) ? 'pi_others' : PRODUCT_KEY[l])).filter(Boolean))],
     ...((p.productInterest || []).find((l) => /^Others: /.test(l)) ? { productOther: (p.productInterest || []).find((l) => /^Others: /.test(l)).slice(8) } : {}),
+    ...(p.whatsappOptOut ? { waOptOut: { at: p.whatsappOptOut.at || now(), source: p.whatsappOptOut.source || 'Prospect B2B', by: null } } : {}), // contract 1.5.0
     // BRG-002 / REG-003 (contract 1.3.0): EUIN, Entity Type and Firm / Trade Name cross with the ARN
     extra: { pan: p.pan, nationality: p.nationality || '', arn: p.arn || '', date_of_birth: p.dateOfBirth || '', euin: p.euin || '', entity_type: p.entityType || '', firm_name: p.firmName || '' },
   }

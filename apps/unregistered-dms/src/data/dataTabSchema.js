@@ -221,7 +221,7 @@ const PARENTS = { key: 'parents', label: 'Parents', kind: 'fields', fields: [...
 
 const BEHAVIOR = { ...BASE_BY.behavior, fields: [
   // DECISION-DT-04 (default, confirm): also a pill in the record's right panel
-  sel('risk_appetite', 'Risk appetite', ['Conservative', 'Moderate', 'High (Aggressive)'], { help: "RM's view of the BA. Not a formal risk profile.", helpAlways: true, note: (v, x) => x.updated(v.risk_appetite_meta) }),
+  sel('risk_appetite', 'Risk appetite', ['Conservative', 'Moderate', 'High'], { help: "RM's view of the BA. Not a formal risk profile.", helpAlways: true, note: (v, x) => x.updated(v.risk_appetite_meta) }),
   ...BASE_BY.behavior.fields,
 ] }
 

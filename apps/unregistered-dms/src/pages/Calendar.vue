@@ -1,6 +1,6 @@
 <script setup>
 import { roleLabel } from '@/utils/labels'
-import { visibleMeets, myRegistered } from '@/services/meetings'
+import { visibleMeets, myRegistered, canManageEvent } from '@/services/meetings'
 // Calendar (Fig 21602 / 21784; D05 §5; EVT-003..006). Week view default (Sun-Sat), Day and Month views,
 // Today, prev/next, user switcher (TL+ downline, Admin all; IS own only). Upcoming only: past events leave
 // the Calendar but stay in the client's Events tab (EVT-004). Scheduled deals are read-only entries (EVT-006).
@@ -112,7 +112,7 @@ function openEntry(x) {
   if (x.kind === 'bulkgroup') return router.push({ path: `/events/bulk/${x.meetId}`, query: { tab: 'people' } }) // V3 §5.5: that meet's people
   if (x.kind === 'meet') return router.push(`/events/bulk/${x.meetId}`) // company block: opens the meet
   if (x.kind === 'deal') return router.push(`/record/${x.clientId}?tab=deals`) // read-only on Calendar (EVT-006)
-  if (x.clientId) return router.push(`/record/${x.clientId}?tab=events`) // EVT-005
+  if (x.clientId) return router.push({ path: `/record/${x.clientId}`, query: { tab: 'events', ...(x.e?.id ? { focus: x.e.id, event: x.e.id } : {}) } }) // EVT-005: that event opens
   edit.value = { open: true, event: x.e } // Internal Meeting -> Event Details
 }
 </script>
@@ -183,6 +183,6 @@ function openEntry(x) {
       <span class="ml-auto">Past events leave the Calendar and remain in the client's Events tab (EVT-004).</span>
     </div>
     <EventModal v-model:open="createOpen" />
-    <EventModal v-model:open="edit.open" :event="edit.event" title="Event Details" submit-label="Update" />
+    <EventModal v-model:open="edit.open" :event="edit.event" :view-only="!!edit.event && !canManageEvent(edit.event)" title="Event Details" submit-label="Update" />
   </div>
 </template>

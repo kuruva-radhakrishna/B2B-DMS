@@ -25,7 +25,7 @@ export const {
   addRequestById, addRequestsFor, addRequestPeople, approveAdd, rejectAdd, cancelAdd, isMyAddTurn, currentStep, waitingForMe,
   templates, templateById, pickableTemplates, saveTemplate, deleteTemplate,
   requestById, scheduledOf, sendPlan, sendBroadcast, cancelBroadcast, dailyUse, scheduledBroadcasts,
-  undoBroadcast, holdingBroadcasts, saveDraft, drafts, deleteDraft, draftProblems, sendTestToMe, myTests, isTested, templateUsage, versionOf,
+  undoBroadcast, holdingBroadcasts, saveDraft, drafts, deleteDraft, draftProblems, sendTestToMe, myTests, isTested, untested, templateUsage, versionOf,
   sendDue, advanceMessages, receiveReply, messagesOf, reportRows, reportCounts, reportLeftOut, productSubscribers, sentRequests, followUpAdds, cleanMembers, runJobs,
   REASONS,
 } = bc

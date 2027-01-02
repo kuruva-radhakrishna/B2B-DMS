@@ -97,8 +97,15 @@ export function migrateData() {
       delete e.bulkMeetIds; changed++ // the old event is again just what it was (a Call Follow-up stays a plain follow-up)
     }
     for (const i of db.meetInvites || []) if (i.state !== 'cancelled') want(i.meetId, i.clientId, i.invitedBy, i.invitedAt, i.eventId)
+    // a card closed with its meet stays the one card of that client (2 Jan 2027: a second, live one was made at the next start)
+    const cardsOf = (meetId, clientId) => db.events.filter((x) => x.type === 'Bulk Meet' && x.bulkMeetId === meetId && x.clientId === clientId)
     for (const w of wants.values()) {
-      let e = db.events.find((x) => x.type === 'Bulk Meet' && x.bulkMeetId === w.meetId && x.clientId === w.clientId && !x.cancelled)
+      const cards = cardsOf(w.meetId, w.clientId); const closed = cards.find((x) => x.cancelled)
+      let e = cards.find((x) => !x.cancelled)
+      if (closed && meets.get(w.meetId)?.status === 'cancelled') {
+        if (e) { Object.assign(e, { cancelled: true, closedReason: 'Merged into the Bulk Meet event', closedAt: Date.now() }); changed++ }
+        e = closed
+      }
       if (!e) {
         const m = meets.get(w.meetId); const start = m?.start ?? db.events.find((x) => x.id === w.from)?.start ?? w.at
         e = { id: db.nextId('EV'), type: 'Bulk Meet', bulkMeetId: w.meetId, title: m?.topic || 'Bulk meet', allDay: false, start, end: start + (m?.duration || 60) * 60000,
@@ -127,6 +134,9 @@ export function migrateData() {
   const byClient = new Map()
   for (const a of db.activities) { if (!byClient.has(a.clientId)) byClient.set(a.clientId, []); byClient.get(a.clientId).push(a) }
   const add = (c, at, actor, text) => { db.activities.push({ id: db.nextId('A'), clientId: c.id, at, actor, type: 'stage', text }); changed++ }
+
+  // Data tab: the risk appetite is called High (2 Jan 2027)
+  for (const c of db.clients) for (const m of c.members || []) if (m.extra?.risk_appetite === 'High (Aggressive)') { m.extra.risk_appetite = 'High'; changed++ }
 
   // wording (activity + notifications)
   for (const a of db.activities) {

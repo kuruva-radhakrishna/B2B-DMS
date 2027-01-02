@@ -12,7 +12,7 @@ import DashboardShell from '@mh/core-ui/components/dash/DashboardShell.vue'
 
 const db = useDb()
 // the period and person stay chosen when the reader comes back from a list (§2.3)
-const KEY = 'pdms-dash-v2'
+const KEY = `pdms-dash-v2:${db.sessionUserId}` // each person's own (2 Jan 2027: the next person on this computer got the last one's choice)
 const read = () => { try { return { range: DEFAULT_RANGE, from: '', to: '', scope: '', ...JSON.parse(localStorage.getItem(KEY) || '{}') } } catch { return { range: DEFAULT_RANGE, from: '', to: '', scope: '' } } }
 const f = ref(read())
 function change(v) { f.value = v; try { localStorage.setItem(KEY, JSON.stringify(v)) } catch {} }

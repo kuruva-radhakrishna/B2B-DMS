@@ -27,7 +27,9 @@ const isBulk = (e) => e.type === 'Bulk Meet'
 // a meet that has ended (or is running) sorts with the past, whatever its planned date says (21 Dec 2026)
 const startOf = (e) => { if (!isBulk(e)) return e.start; const m = meetById(e.bulkMeetId); if (!m) return e.start; return m.status === 'ended' || m.status === 'live' ? Math.min(m.actualStart || m.start, Date.now() - 1) : m.start }
 // every bulk meet is its own card, by the meet's date: upcoming ones stay near the top until the meet (21 Dec 2026)
-const shownBulk = (e) => isBulk(e) && !e.cancelled && meetById(e.bulkMeetId)?.status !== 'cancelled'
+// a cancelled meet's card stays until the client was told (Tell cancellation on the card), or the meet's time has passed (2 Jan 2027)
+const toTell = (e) => (meetById(e.bulkMeetId)?.start || 0) > Date.now() && db.meetInvites.some((i) => i.meetId === e.bulkMeetId && i.clientId === e.clientId && i.state === 'active' && i.tellStatus === 'cancelled' && (!i.eventId || i.eventId === e.id))
+const shownBulk = (e) => isBulk(e) && (toTell(e) || (!e.cancelled && meetById(e.bulkMeetId)?.status !== 'cancelled'))
 // ROLE-004: L&D see meets only - bulk meets, 1-1 Intro / Portal Training events and events they are part of
 const lndSees = (e) => !isLndRole(db.me?.role) || isBulk(e) || isOnboardingEvent(e) || e.createdBy === db.sessionUserId || (e.attendees || []).includes(db.sessionUserId)
 const allEvents = computed(() => db.events.filter((e) => e.clientId === props.client.id && lndSees(e) && e.createdAt >= (props.since || 0) && !(isBulk(e) && !shownBulk(e))))
@@ -153,7 +155,7 @@ function meetLine(e) {
       <h3 class="text-lg font-semibold text-ink-gray-9">Events</h3>
       <Button v-if="!readonly && !['Junk', 'Registered'].includes(client.stage)" variant="solid" icon-left="lucide-plus" label="Schedule an Event" @click="createOpen = true" />
     </div>
-    <p v-if="client.stage === 'Pool' && !readonly" class="mb-4 rounded-4 bg-surface-blue-1 px-3 py-2 text-sm text-ink-blue-7">Creating an event on a Pool record converts it to your Prospect (POOL-012).</p>
+    <p v-if="client.stage === 'Pool' && !readonly" class="mb-4 rounded-4 bg-surface-blue-1 px-3 py-2 text-sm text-ink-blue-7">An event on a Pool record makes the client a Prospect of the RM who has it in the batch.</p>
     <!-- planning: what is coming, then When / Type / Order (30 Dec 2026) -->
     <template v-if="allEvents.length">
       <p class="-mt-2 mb-3 text-sm text-ink-gray-6" data-testid="events-summary">
@@ -217,7 +219,7 @@ function meetLine(e) {
               <div>
                 <div class="flex items-center gap-1.5 text-sm text-ink-gray-6"><span class="size-2 rounded-full" :class="dot[EVENT_COLOR[e.type]]" />{{ e.type }}</div>
                 <div class="mt-1 text-base font-medium text-ink-gray-9">{{ e.title }}</div>
-                <div class="mt-0.5 text-sm text-ink-gray-6">{{ e.meeting?.tba ? 'Date to be announced' : e.allDay ? 'All Day' : `${fmtTimeShort(e.start)} – ${fmtTimeShort(e.end)}` }}<template v-if="!e.meeting?.tba"> · {{ fmtDayDate(e.start) }}</template><template v-if="duration(e) && !e.allDay"> · {{ duration(e) }}</template><span v-if="relDay(e)" class="ml-1.5 rounded-4 px-1.5 py-px text-xs" :class="isUpcoming(e) ? 'bg-surface-blue-1 text-ink-blue-7' : 'bg-surface-gray-2 text-ink-gray-6'" data-testid="event-rel">{{ relDay(e) }}</span></div>
+                <div class="mt-0.5 text-sm text-ink-gray-6">{{ e.meeting?.tba ? 'Date to be announced' : e.allDay ? 'All Day' : `${fmtTimeShort(e.start)} – ${fmtTimeShort(e.end)}` }}<template v-if="!e.meeting?.tba"> · {{ fmtDayDate(e.start) }}</template><template v-if="duration(e) && !e.allDay"> · {{ duration(e) }}</template><span v-if="e.cancelled && !meetLine(e)" class="ml-1.5 rounded-4 bg-surface-red-1 px-1.5 py-px text-xs text-ink-red-7" :title="e.closedReason" data-testid="event-cancelled">Cancelled</span><span v-else-if="!e.cancelled && relDay(e)" class="ml-1.5 rounded-4 px-1.5 py-px text-xs" :class="isUpcoming(e) ? 'bg-surface-blue-1 text-ink-blue-7' : 'bg-surface-gray-2 text-ink-gray-6'" data-testid="event-rel">{{ relDay(e) }}</span></div>
                 <div v-if="meetLine(e)" class="mt-1 flex items-center gap-1.5 text-sm text-ink-gray-7" data-testid="event-meeting-line"><span v-if="e.cancelled" class="text-ink-red-7">Cancelled · </span>{{ meetLine(e).text }}<template v-if="meetLine(e).rec"><span class="lucide-audio-lines size-3.5 text-ink-gray-6" aria-label="Recording" /><span class="tabular-nums">{{ meetLine(e).rec }}</span></template></div>
                 <!-- recording missing: Upload opens the file picker right on the card, no event window (product owner, 31 Dec 2026) -->
                 <div v-if="recordingNeed(e) === 'missing'" class="mt-1 flex flex-wrap items-center gap-2">

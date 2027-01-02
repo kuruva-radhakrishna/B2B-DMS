@@ -239,7 +239,7 @@ function requests() {
       reject(x); return { ok: true, message: 'Rejected – the requester is told' }
     } catch (e) { return { ok: false, message: e.message } }
   }
-  return { waiting, decide }
+  return { waiting, decide, all: { path: '/approvals' } }
 }
 
 // ---------------------------------------------------------------- the two websites together
@@ -338,7 +338,7 @@ function todo(users, X) {
     a('fuToday', 'lucide-calendar-clock', 'Follow-ups due today', 'Calls promised for today', ids(fu.filter((e) => e.start >= d0 && e.start < d0 + DAY)), dEvents, I.n('fuToday')),
     a('fuOverdue', 'lucide-phone-missed', 'Follow-ups overdue', 'Time passed, no call since', ids(overdueFollowups(users)), dEvents, I.n('fuOverdue')),
     a('missed', 'lucide-phone-incoming', 'Missed calls to return', 'They called in the last 14 days', ids(notBack), dCalls, I.n('missed')),
-    a('tasks', 'lucide-list-todo', 'Tasks due or overdue', 'Due today, or past due (last 60 days)', ids(tasks.filter((t) => t.due && t.due < d0 + DAY && t.due > now - 60 * DAY)), dTasks, I.n('tasksDue')),
+    a('tasks', 'lucide-list-todo', 'Tasks due or overdue', 'Due today, or past due', ids(tasks.filter((t) => t.due && t.due < d0 + DAY)), dTasks, I.n('tasksDue')),
     a('dealsToday', 'lucide-handshake', 'Deals today', 'Transaction meetings planned for today', [], null, I.n('dealsToday')),
     a('backToPool', 'lucide-hourglass', 'About to go back to Pool', 'Prospects and Leads: 7 days or less on a timer', back, dClients, null, 'amber'),
     a('running', 'lucide-timer', 'New BAs running out', '7 days or less left to invest', [], null, I.n('runningOut'), 'amber'),

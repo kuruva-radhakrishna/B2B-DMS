@@ -3,6 +3,7 @@
 import { useDb } from '@/stores/db'
 import { serverAllows } from '@mh/core-ui/users/rules.js'
 import { screenBlocked } from '@mh/core-ui/users/screens.js'
+import { isVideoType } from '@mh/core-ui/meet/rules.js'
 
 export function me() { return useDb().me }
 export function role() { return useDb().me?.role }
@@ -120,10 +121,22 @@ export function canAccessPath(path) {
     return !!page && (!page.admin || u.role === 'Admin')
   }
   if (path.startsWith('/junk')) return u.role === 'Admin'
+  if (/^\/(call|whatsapp|email)-logs/.test(path) && isLndRole(u.role)) return false // L&D: no logs (X04 MODULE_ACCESS)
   if (path.startsWith('/pool') && isLndRole(u.role)) return false // L&D: no Pool (X04 MODULE_ACCESS)
   if (/^\/events\/bulk\/(new|[^/]+\/(edit|duplicate))(\?|$)/.test(path)) return u.role === 'Admin' // create / edit / duplicate a bulk meet (product owner, 28 Dec 2026: bulk meets live in Events, Defaults included)
   if (path.startsWith('/exceptions')) return u.role === 'Admin' // Dashboard drill-down, Admin operations
   return true
+}
+
+/** Can the signed-in user change this event: its maker, the client's RM, the people above them, Admin; for a meeting, the people in it too. */
+export function mayManageEvent(e) {
+  const db = useDb(); const id = db.sessionUserId; if (!id || !e) return false
+  if (isAdmin() || e.createdBy === id) return true
+  const c = e.clientId ? db.clientById(e.clientId) : null
+  const meeting = e.type !== 'Bulk Meet' && (isVideoType(e.type) || e.type === 'In-Person Meeting' || (!!e.meeting && e.meeting.kind !== 'monthly'))
+  if ((!c || meeting) && (e.attendees || []).includes(id)) return true
+  if (!c) return false
+  return c.assignedTo === id || (!!c.assignedTo && approvalChain(c.assignedTo).includes(id)) || (!!e.createdBy && approvalChain(e.createdBy).includes(id))
 }
 
 /** Per-user switch (D06 §9.6). Switches of the acting person count (§9.7). */
@@ -148,9 +161,9 @@ export function canActOn(client) {
   const u = me(); if (!u || !client) return false
   // B2B: no family concept (P2a): a Registered marker (or a record waiting for Investor DMS) is read-only for everyone, Admin included
   if (client.stage === 'Registered' || (client.members.length && client.members.every((m) => m.investor))) return false
+  if (client.stage === 'Junk') return false // read-only for Admin too: restore or convert it from the Junk page first
   if (u.role === 'Admin') return true
   if (isLndRole(u.role)) return false // ROLE-004: L&D are read-only on records
   if (client.stage === 'Pool') return client.batchOf === u.id && !client.poolHold
-  if (client.stage === 'Junk') return false
   return visibleUserIds().includes(client.assignedTo)
 }

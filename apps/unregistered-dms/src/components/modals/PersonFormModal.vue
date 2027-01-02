@@ -12,12 +12,13 @@ import { submitRequest, approve, reject, isMyTurn, needsApprover } from '@/servi
 import { GENDERS, CONTACT_TYPES, ADDRESS_TYPES, RELATIONSHIPS, LIMITS } from '@/data/masters'
 import { ENTITY_TYPES } from '@/data/dataTabSchema'
 import { assertRoom, plCount } from '@/services/lifecycle'
-import { visibleUserIds } from '@/services/access'
+import { visibleUserIds, canOwnRecords } from '@/services/access'
 import { lookupReference, referrerOwner } from '@/services/reference'
 import { cleanClientId, looksLikeClientId, referenceProblem } from '@mh/core-ui/clients/reference.js'
 import { now } from '@/utils/format'
 import { newFamilyId } from '@/services/family'
-import { assertCreatable } from '@/services/numberCheck'
+import { assertCreatable, assertApprovable, sameValues } from '@/services/numberCheck'
+import DataField from '@/components/record/DataField.vue'
 
 const props = defineProps({ mode: { type: String, default: 'prospect' }, clientId: String, request: Object })
 const open = defineModel('open', { default: false })
@@ -29,7 +30,7 @@ const blank = () => ({
   first_name: '', middle_name: '', last_name: '', gender: '', date_of_birth: '', pan: '', relationship: props.mode === 'member' ? '' : 'Primary',
   contacts: [{ id: uid(), type: 'Residence', mobile: '', is_whatsapp: false }], emails: [{ id: uid(), email: '' }],
   addresses: [{ id: uid(), type: 'Present', address: '', city: '', pin: '', state: '', country: 'India' }], product: [], extra: {},
-  assignedTo: db.sessionUserId,
+  assignedTo: canOwnRecords(db.me) ? db.sessionUserId : '', // Admin picks the RM
 })
 const f = ref(blank())
 const errors = ref({})
@@ -48,7 +49,7 @@ const reviewing = computed(() => !!props.request)
 const canDecide = computed(() => props.request && props.request.status === 'Pending' && isMyTurn(props.request))
 // VP and President create Prospects for their own (personal) book only (product owner, 06 Nov 2026)
 const personalOnly = computed(() => ['VP', 'President'].includes(db.me?.role))
-const assignees = computed(() => db.users.filter((u) => u.active && u.role !== 'Admin' && (personalOnly.value ? u.id === db.sessionUserId : db.me.role === 'Admin' || visibleUserIds().includes(u.id))))
+const assignees = computed(() => db.users.filter((u) => u.active && canOwnRecords(u) && (personalOnly.value ? u.id === db.sessionUserId : db.me.role === 'Admin' || visibleUserIds().includes(u.id))))
 // Assigned to follows Referred by: the referrer's IS, when they are someone this user may assign to (29 Dec 2026). The
 // list stays open: Admin (or anyone with choices) can pick someone else after.
 const refView = computed(() => (looksLikeClientId(refId.value) ? lookupReference(refId.value) : null))
@@ -115,9 +116,11 @@ async function send() {
     open.value = false; emit('done')
   } catch (e) { toast.error(e.message) }
 }
-function doApprove() {
+async function doApprove() {
   if (!validate()) return
   try {
+    // a corrected number or PAN gets the same checks as a new one (2 Jan 2027)
+    if (props.mode === 'prospect' && !sameValues([person()], props.request.payload.client.members)) { checking.value = true; try { await assertApprovable([person()]) } finally { checking.value = false } }
     const payload = props.mode === 'member' ? { ...props.request.payload, member: { ...person(), relationship: f.value.relationship } } : { client: { ...props.request.payload.client, members: [person()], assignedTo: f.value.assignedTo } }
     approve(props.request, null, payload)
     toast.success(props.request.status === 'Approved' ? 'Approved – change applied' : 'Approved – sent to the next level')
@@ -137,7 +140,8 @@ const addRow = (k, row, max) => { if (!max || f.value[k].length < max) f.value[k
         <FormControl v-model="f.last_name" label="Last Name" placeholder="Last Name" />
         <FormControl v-model="f.gender" label="Gender" type="select" :options="GENDERS" placeholder="Gender" />
         <FormControl v-model="f.date_of_birth" label="Date of Birth" type="date" :error="errors.date_of_birth" />
-        <FormControl v-if="mode === 'prospect'" v-model="f.pan" label="PAN" placeholder="PAN NUMBER" :error="errors.pan" />
+        <DataField v-if="mode === 'prospect' && reviewing && request.payload.client.members[0].pan" v-model="f.pan" :field="{ key: 'pan', label: 'PAN', type: 'pan' }" :disabled="!canDecide" :error="errors.pan" />
+        <FormControl v-else-if="mode === 'prospect'" v-model="f.pan" label="PAN" placeholder="PAN NUMBER" :error="errors.pan" />
         <FormControl v-else v-model="f.relationship" label="Relationship with Primary" required type="select" :options="RELATIONSHIPS" :error="errors.relationship" />
         <FormControl v-if="mode === 'prospect'" v-model="f.extra.entity_type" label="Entity Type" type="select" :options="ENTITY_TYPES" placeholder="Entity Type" :error="errors.entity_type" />
         <FormControl v-if="mode === 'prospect' && f.extra.entity_type && f.extra.entity_type !== 'Individual'" v-model="f.extra.firm_name" label="Firm Name" placeholder="Firm Name" :error="errors.firm_name" />
@@ -183,7 +187,7 @@ const addRow = (k, row, max) => { if (!max || f.value[k].length < max) f.value[k
           <div v-if="mode === 'prospect'" class="ml-auto w-72">
             <PersonSelect v-model="f.assignedTo" label="Assigned to" required :people="assignees" :users="db.users" :me-id="db.sessionUserId" :error="errors.assignedTo" />
             <p class="mt-1 text-xs text-ink-gray-5">Current Prospect + Lead count: {{ plCount(f.assignedTo) }} / {{ LIMITS.PL_LIMIT }}</p>
-            <p v-if="refFollowed" class="mt-0.5 text-xs text-ink-gray-5" data-testid="pf-ref-assigned">The IS of the client who referred them</p>
+            <p v-if="refFollowed" class="mt-0.5 text-xs text-ink-gray-5" data-testid="pf-ref-assigned">The RM of the client who referred them</p>
           </div>
         </div>
       </div>
@@ -201,7 +205,7 @@ const addRow = (k, row, max) => { if (!max || f.value[k].length < max) f.value[k
           <template v-if="reviewing">
             <template v-if="canDecide">
               <Button theme="red" variant="subtle" label="Reject" @click="doReject" />
-              <Button variant="solid" label="Approve" @click="doApprove" />
+              <Button variant="solid" label="Approve" :loading="checking" @click="doApprove" />
             </template>
             <span v-else class="text-sm text-ink-gray-5">{{ request.status === 'Pending' ? 'Waiting for another approver' : request.status }}</span>
           </template>

@@ -277,6 +277,7 @@ const s2 = await tryIn(pA, (db, S, lid, tid) => S('broadcasts').sendBroadcast({ 
 const sent = await inPage(pA, async (db, S, lid, tid, v) => {
   const B = S('broadcasts'); const plan = B.sendPlan(lid, 'fallback').counts
   B.sendTestToMe({ templateId: tid, values: v, channel: 'wa' }) // V3: a test of these values first
+  try { B.sendTestToMe({ templateId: tid, values: v, channel: 'email' }) } catch { /* a template without an email */ } // each way it goes out is tested (2 Jan 2027)
   const r = B.sendBroadcast({ listId: lid, templateId: tid, values: v, channels: 'fallback', when: 'now' })
   let again = 'allowed'; try { B.sendBroadcast({ listId: lid, templateId: tid, values: v, channels: 'fallback', when: 'now' }) } catch (e) { again = e.message }
   Object.assign(B.requestById(r.id), { scheduledAt: Date.now() - 1, undoUntil: 0 }) // the 15 s to undo have passed
@@ -381,6 +382,7 @@ const big = await inPage(pA, async (db, S, tid) => {
   const was = B.settings().confirmOver; B.saveSettings({ confirmOver: 20 }) // the QA data has fewer than 100 people to reach
   const v = { issuer: 'Big Finance', coupon: '9', close_date: '2027-02-01' }
   B.sendTestToMe({ templateId: tid, values: v, channel: 'wa' })
+  try { B.sendTestToMe({ templateId: tid, values: v, channel: 'email' }) } catch { /* a template without an email */ } // each way it goes out is tested (2 Jan 2027)
   const n = B.sendPlan(l.id, 'fallback').counts.ok
   if (n <= 20) { B.deleteList(l.id); B.saveSettings({ confirmOver: was }); return { n, added: add.added, dbg: 'too few people for a big send' } }
   let noConfirm = ''; try { B.sendBroadcast({ listId: l.id, templateId: tid, values: v, channels: 'fallback', when: 'now' }) } catch (e) { noConfirm = e.message }
@@ -416,6 +418,7 @@ const dr = await inPage(pA, (db, S, lid) => {
   out.problems = B.draftProblems(B.requestById(d.id))
   B.saveTemplate({ id: t.id, name: t.name, body: t.body, metaStatus: 'Approved', complianceApproved: true, variables: t.variables })
   B.sendTestToMe({ templateId: t.id, values: { news: 'all filled' }, channel: 'wa' })
+  try { B.sendTestToMe({ templateId: t.id, values: { news: 'all filled' }, channel: 'email' }) } catch { /* a template without an email */ } // each way it goes out is tested (2 Jan 2027)
   const d0 = new Date(Date.now() + 2 * 86400000 + 330 * 60000); const at = Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), d0.getUTCDate(), 11, 0) - 330 * 60000
   const r = B.sendBroadcast({ listId: lid, templateId: t.id, values: { news: 'all filled' }, channels: 'wa', when: 'at', scheduledAt: at, draftId: d.id })
   out.goneAfterSend = !B.requestById(d.id); B.cancelBroadcast(r.id)
@@ -439,6 +442,7 @@ const ver = await inPage(pA, async (db, S, lid) => {
   out.v2same = B.templateById(t.id).versions.length
   const v = { topic: 'your FD' }
   B.sendTestToMe({ templateId: t.id, values: v, channel: 'wa' })
+  try { B.sendTestToMe({ templateId: t.id, values: v, channel: 'email' }) } catch { /* a template without an email */ } // each way it goes out is tested (2 Jan 2027)
   const r = B.sendBroadcast({ listId: lid, templateId: t.id, values: v, channels: 'wa', when: 'now' })
   Object.assign(B.requestById(r.id), { scheduledAt: Date.now() - 1, undoUntil: 0 }); await B.runJobs()
   const wa = db.wa.filter((w) => w.broadcastId === r.id)
@@ -712,6 +716,7 @@ let ridUi = null
   await pA.getByTestId('bc-wiz-step-1').click(); await sleep(300)
   await pA.getByTestId('bc-send-test-wa').click(); await sleep(500)
   const testToast = await toastText(pA)
+  await pA.getByTestId('bc-send-test-email').click(); await sleep(500) // it goes out by email too (2 Jan 2027)
   const tested = await pA.getByTestId('bc-send-tested').innerText()
   await pA.getByTestId('bc-wiz-step-3').click(); await sleep(400)
   const summary = await pA.getByTestId('bc-send-summary').innerText()
@@ -909,7 +914,9 @@ for (const theme of ['dark', 'light']) {
     await pA.getByTestId('bc-list-send').click(); await sleep(700)
     await pA.getByTestId('bc-send-tpl').click(); await sleep(300); await pA.getByTestId('bc-send-tpl-ncd_new_issue').click(); await sleep(300)
     for (const [k, v] of Object.entries({ issuer: 'ABC Finance', coupon: '9.4', close_date: '2026-12-20' })) await pA.getByTestId(`bc-send-val-${k}`).fill(v)
-    await pA.getByTestId('bc-send-test-wa').click(); await sleep(500); await closeToasts(pA)
+    await pA.getByTestId('bc-send-test-wa').click(); await sleep(500)
+    if (await pA.getByTestId('bc-send-test-email').isEnabled()) { await pA.getByTestId('bc-send-test-email').click(); await sleep(500) } // each way it goes out (2 Jan 2027)
+    await closeToasts(pA)
     await pA.getByTestId('bc-wiz-next').click(); await sleep(400); await shot(pA, `ui_${phone ? '390_' : ''}wiz_2_${theme}`)
     await pA.getByTestId('bc-wiz-next').click(); await sleep(400); await shot(pA, `ui_${phone ? '390_' : ''}wiz_3_${theme}`)
     await pA.getByTestId('bc-send-submit').click(); await sleep(400)

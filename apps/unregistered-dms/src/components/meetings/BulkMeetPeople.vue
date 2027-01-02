@@ -108,7 +108,7 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 // itself to register or send (21 Dec 2026)
 const openPerson = (x) => router.push({ path: `/record/${x.clientId}`, query: { tab: 'events', focus: x.eventId } })
 const openStep = (x) => router.push({ path: `/record/${x.clientId}`, query: { tab: 'events', focus: x.eventId, event: x.eventId } })
-const emptyText = computed(() => (filter.value ? 'Nobody matches this filter.' : ended.value ? 'Nobody was registered for this meet.' : 'No interested clients yet. Tick "Interested in …" on any event of the client to add them.'))
+const emptyText = computed(() => (filter.value ? 'Nobody matches this filter.' : ended.value ? 'Nobody was registered for this meet.' : 'No interested clients yet. To add one, open the client\'s Events tab, press Schedule an Event and choose the type Bulk Meet.'))
 </script>
 <template>
   <div class="flex min-h-0 flex-1 flex-col pt-3" data-testid="bulk-view">

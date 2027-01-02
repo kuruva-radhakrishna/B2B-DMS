@@ -27,12 +27,12 @@ const source = () => {
     .map((n) => {
       const c = n.clientId ? db.clientById(n.clientId) : null
       return { id: n.id, n, title: n.title, content: strip(n.content), createdBy: n.createdBy, createdByName: db.userById(n.createdBy)?.name, updatedByName: db.userById(n.updatedBy || n.createdBy)?.name,
-        noteType: n.clientId ? 'Client Note' : 'General', clientName: c ? clientName(c) : '', updatedAt: n.updatedAt, createdAt: n.createdAt, pinned: isPinned(n, 'home') ? 1 : 0 }
+        noteType: n.clientId ? 'Client note' : 'General note', clientName: c ? clientName(c) : '', updatedAt: n.updatedAt, createdAt: n.createdAt, pinned: isPinned(n, 'home') ? 1 : 0 }
     })
     .sort((a, b) => b.pinned - a.pinned || b.updatedAt - a.updatedAt)
 }
-const L = useList(source, { quickMatch: { kind: (r, v) => (v === 'Self' ? r.noteType === 'General' : r.noteType === 'Client Note') } })
-const quick = [{ key: 'kind', label: 'All', options: [{ label: 'Self', value: 'Self' }, { label: 'Client', value: 'Client' }] }]
+const L = useList(source, { quickMatch: { kind: (r, v) => (v === 'Self' ? r.noteType === 'General note' : r.noteType === 'Client note') } })
+const quick = [{ key: 'kind', label: 'All', options: [{ label: 'General notes', value: 'Self' }, { label: 'Client notes', value: 'Client' }] }]
 const filterFields = computed(() => [
   { key: 'title', label: 'Title' }, { key: 'content', label: 'Content' },
   ...(isSupervisor() ? [{ key: 'createdByName', label: 'Created By' }] : []),

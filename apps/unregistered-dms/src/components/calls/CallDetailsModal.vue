@@ -7,7 +7,7 @@ import { ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Dialog, Button, Dropdown, Avatar, Tooltip } from 'frappe-ui'
 import { useDb } from '@/stores/db'
-import { hasSwitch, isAdmin } from '@/services/access'
+import { hasSwitch, isAdmin, canActOn } from '@/services/access'
 import { callParties, callWhen, callDuration, callStatusClass, recordingUrl } from '@/services/callView'
 import { fmtDateTime } from '@/utils/format'
 import NoteModal from '@/components/modals/NoteModal.vue'
@@ -26,7 +26,7 @@ watch([open, l], ([o]) => { if (o && l.value) { recordingError.value = false; sr
 function goToRecord() { open.value = false; router.push({ path: `/record/${l.value.clientId}`, query: { tab: 'calls' } }) }
 const noteOpen = ref(false)
 const taskOpen = ref(false)
-const menu = [{ label: 'Add Note', icon: 'lucide-notebook-pen', onClick: () => (noteOpen.value = true) }, { label: 'Add Task', icon: 'lucide-circle-check-big', onClick: () => (taskOpen.value = true) }]
+const menu = computed(() => [...(l.value && canActOn(db.clientById(l.value.clientId)) ? [{ label: 'Add Note', icon: 'lucide-notebook-pen', onClick: () => (noteOpen.value = true) }] : []), { label: 'Add Task', icon: 'lucide-circle-check-big', onClick: () => (taskOpen.value = true) }])
 const empSub = (p) => (p.kind === 'user' && isAdmin() ? p.sub : '')
 </script>
 <template>

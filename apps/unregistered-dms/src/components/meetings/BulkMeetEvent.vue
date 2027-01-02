@@ -32,7 +32,8 @@ const rows = computed(() => bulkEventPeople(props.event))
 const pill = computed(() => bulkMeetPill(meet.value))
 const open = computed(() => registrationOpen(meet.value))
 const ended = computed(() => meet.value?.status === 'ended')
-const can = computed(() => !!client.value && canInviteFor(client.value) && !props.event.cancelled)
+const tells = computed(() => rows.value.some((r) => r.invite?.tellStatus === 'cancelled')) // a cancelled meet: only telling the client is left
+const can = computed(() => !!client.value && canInviteFor(client.value) && (!props.event.cancelled || tells.value))
 const when = computed(() => (meet.value ? meetRange(meet.value.start, meet.value.duration) : ''))
 const who = (r) => `${r.name} · ${r.primary ? 'Primary' : r.relationship || 'Member'}`
 
@@ -92,7 +93,7 @@ async function copy(text) { try { await navigator.clipboard.writeText(text) } ca
 
 /** The one solid button of a row, by the person's next step: Register → Send link → Send again (V4 §1.3). */
 function mainAction(r) {
-  if (!can.value || r.noInvites) return null
+  if (!can.value || r.noInvites || (props.event.cancelled && r.invite?.tellStatus !== 'cancelled')) return null
   if (registered(r)) {
     if (tellTemplate(r)) return { label: r.invite.tellStatus === 'newTime' ? 'Tell new time' : 'Tell cancellation', icon: 'lucide-send', run: () => openSend([r.key], tellTemplate(r)) }
     if (meet.value.status !== 'scheduled') return null
@@ -209,7 +210,7 @@ const GRID_AFTER = 'md:grid md:grid-cols-[minmax(0,1.1fr)_minmax(0,1.5fr)_minmax
     </p>
 
     <!-- people in this group: a table on a computer, cards on a phone -->
-    <div class="rounded-6 border border-outline-gray-2" role="table" :aria-label="`People of this group in ${meet.topic}`" data-testid="bulk-people">
+    <div class="rounded-6 border border-outline-gray-2" role="table" :aria-label="`Client in ${meet.topic}`" data-testid="bulk-people">
       <div v-if="!ended" :class="GRID_BEFORE" class="hidden border-b border-outline-gray-1 px-3 py-2 text-sm text-ink-gray-6" role="row">
         <span role="columnheader"><span class="sr-only">Select</span></span><span role="columnheader">Member</span><span role="columnheader">Email used</span><span role="columnheader">Status</span><span role="columnheader" class="text-right"><span class="sr-only">Actions</span></span>
       </div>
@@ -269,7 +270,7 @@ const GRID_AFTER = 'md:grid md:grid-cols-[minmax(0,1.1fr)_minmax(0,1.5fr)_minmax
           </div>
         </div>
       </template>
-      <p v-if="!rows.length" class="px-3 py-4 text-sm text-ink-gray-6">Nobody in this group can be invited from this website.</p>
+      <p v-if="!rows.length" class="px-3 py-4 text-sm text-ink-gray-6">This client cannot be invited from this website.</p>
     </div>
 
     <RegisterDialog v-if="client && reg.keys.length" v-model:open="reg.open" :client="client" :meet="meet" :people="rows" :keys="reg.keys" @registered="onRegistered" />

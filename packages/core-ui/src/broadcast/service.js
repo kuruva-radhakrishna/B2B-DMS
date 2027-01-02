@@ -329,12 +329,19 @@ export function createBroadcasts(d) {
   const addRequestById = (rid) => db().broadcastAddRequests.find((r) => r.id === rid) || null
   const currentStep = (r) => r?.chain?.find((s) => s.state === 'Pending') || null
   const addLink = (r) => ({ path: '/broadcasts', query: { tab: 'requests', request: r.id } })
+  /** A top approver who was deactivated never comes back: the highest active person now above the requester decides, else an Admin. */
+  function addStandIn(r) {
+    const usable = (uid) => uid && uid !== r.requestedBy && user(uid)?.active !== false && !r.chain.some((s) => s.userId === uid)
+    return [...d.approvalChain(r.requestedBy)].reverse().find(usable) || db().users.find((u) => u.role === 'Admin' && usable(u.id))?.id || null
+  }
   /** The next level that can decide: away people are skipped, the top one never (as Data, APP-007). Notifies them. */
   function activateNextAdd(r, t = now()) {
     const idx = r.chain.findIndex((s) => s.state === 'Waiting'); if (idx < 0) return false
     for (let i = idx; i < r.chain.length; i++) {
       const s = r.chain[i]; const isTop = i === r.chain.length - 1
-      if (!canApprove(s.userId) && !isTop) { Object.assign(s, { state: 'Skipped', at: t }); continue }
+      const next = isTop && user(s.userId)?.active === false ? addStandIn(r) : null
+      if (next) r.chain.push({ userId: next, state: 'Waiting', at: null })
+      if (!canApprove(s.userId) && (!isTop || next)) { Object.assign(s, { state: 'Skipped', at: t }); continue }
       s.state = 'Pending'; r.approverId = s.userId; r.reachedAt = t; r.reminded = {}
       d.notify(s.userId, 'N-BC-ADD-REQ', `${nameOf(r.requestedBy)} asks to add ${plural(r.people.length, 'person', 'people')} to the broadcast list "${r.listName}".`, addLink(r))
       return true
@@ -561,6 +568,10 @@ export function createBroadcasts(d) {
     const old = t.id ? templateById(t.id) : null
     const row = old || { id: id('BT'), category: 'Broadcast', createdBy: meId(), createdAt: now() }
     const email = subject ? { subject, body: ebody } : null
+    // what a scheduled broadcast was tested with stays as it is until it is sent (2 Jan 2027)
+    const newVars = JSON.stringify((t.variables || []).map((v) => [v.key, varTypeOf(v)])); const oldVars = JSON.stringify((old?.variables || []).map((v) => [v.key, varTypeOf(v)]))
+    if (old && (old.name !== name || old.body !== String(t.body).trim() || JSON.stringify(old.email || null) !== JSON.stringify(email) || newVars !== oldVars || !t.complianceApproved || (t.metaStatus || 'Pending') !== old.metaStatus)
+      && db().broadcastRequests.some((r) => r.templateId === old.id && ['Scheduled', 'Sending'].includes(r.status))) fail("A scheduled broadcast still uses this template. Cancel it first, or wait until it's sent.")
     const textChanged = old && (old.body !== String(t.body).trim() || JSON.stringify(old.email || null) !== JSON.stringify(email))
     const variables = (t.variables || []).map((v) => ({ key: v.key, label: String(v.label || v.key).trim(), example: String(v.example || '').trim(), max: Math.max(1, Number(v.max) || 30), type: varTypeOf(v) }))
     Object.assign(row, { name, body: String(t.body).trim(), email, variables, waCategory: waCategoryOf(t), metaStatus: t.metaStatus || 'Pending', updatedAt: now() })
@@ -594,7 +605,12 @@ export function createBroadcasts(d) {
   // ---------------------------------------------------------------- V3 §3: a test to the Admin before sending
   const tests = () => db().broadcastTests || (db().broadcastTests = [])
   /** A test of this template + values (as shown) was sent before (by any Admin of this website). */
-  const isTested = (t, raw) => !!t && tests().some((x) => x.key === testKey(t, raw))
+  const isTested = (t, raw, channel = '') => !!t && tests().some((x) => x.key === testKey(t, raw) && (!channel || x.channel === channel))
+  /** What is still to be tested for this send ('' = nothing): a WhatsApp test for WhatsApp messages, an email test for emails (2 Jan 2027). */
+  function untested(t, raw, counts) {
+    const need = [(counts?.wa || !counts?.email) && !isTested(t, raw, 'wa') && 'on WhatsApp', counts?.email && !isTested(t, raw, 'email') && 'by email'].filter(Boolean)
+    return need.length ? `Send yourself a test first: ${need.join(' and ')}.` : ''
+  }
   /** The filled message, only to the signed-in Admin (the simulator's test inbox), never to a client. */
   function sendTestToMe({ templateId, values = {}, channel = 'wa' }) {
     if (!canSend()) fail('Only Admin sends broadcasts.')
@@ -633,7 +649,7 @@ export function createBroadcasts(d) {
     const plan = sendPlan(l.id, mode, when === 'at' ? scheduledAt : now())
     if (!plan.counts.ok) fail(plan.counts.by.product_today ? 'Everyone who can receive it already has a product update that day (one a day).' : 'Nobody in this list can receive it on these channels.')
     if (plan.counts.ok > s.maxList) fail(`A broadcast can go to at most ${s.maxList} people. This one would go to ${plan.counts.ok}.`)
-    if (!isTested(t, values)) fail('Send yourself a test first.') // DECISION-BC-V3-01 (default, confirm)
+    const notTested = untested(t, values, plan.counts); if (notTested) fail(notTested) // DECISION-BC-V3-01 (default, confirm)
     if (when !== 'at' && plan.counts.ok > s.confirmOver && Number(confirm) !== plan.counts.ok) fail(`Type ${plan.counts.ok} to confirm sending to ${plan.counts.ok} people now.`)
     return { l, t, mode, plan }
   }
@@ -750,7 +766,14 @@ export function createBroadcasts(d) {
       return null
     }
     const t = templateById(r.templateId); const mode = channelModeOf(r.channels).key
-    const { rows } = sendPlan(r.listId, mode, t0) // LND-008 is applied here, at the moment of sending
+    const { rows, counts } = sendPlan(r.listId, mode, t0) // LND-008 is applied here, at the moment of sending
+    // checked again at the moment of sending: the approved text that was tested, and not more people than allowed (2 Jan 2027)
+    const stop = !pickable(t) ? 'the template is no longer approved' : (t.version || 1) !== (r.templateVersion || 1) ? 'the template was changed after it was scheduled' : counts.ok > s.maxList ? `the list now has ${counts.ok} people, and a broadcast can go to at most ${s.maxList}` : ''
+    if (stop) {
+      r.status = 'Cancelled'; r.actions.push({ by: null, what: `Not sent: ${stop}`, at: t0 })
+      d.notify(r.requestedBy, 'N-BC-STOP', `Broadcast "${r.listName}" was not sent: ${stop}.`, { path: '/broadcasts', query: { tab: 'sent' } })
+      return r
+    }
     const useEmail = hasEmail(t)
     r.status = 'Sending'
     r.snapshot = rows.map((x) => ({ clientId: x.clientId, memberKey: x.memberKey }))
@@ -897,7 +920,9 @@ export function createBroadcasts(d) {
     for (const r of db().broadcastAddRequests.filter((x) => x.status === 'Pending')) {
       const step = currentStep(r); if (!step) continue
       const isTop = r.chain.indexOf(step) === r.chain.length - 1
-      if (!canApprove(step.userId) && !isTop) {
+      const gone = isTop && user(step.userId)?.active === false ? addStandIn(r) : null
+      if (!canApprove(step.userId) && (!isTop || gone)) {
+        if (gone) r.chain.push({ userId: gone, state: 'Waiting', at: null })
         Object.assign(step, { state: 'Skipped', at: t })
         r.actions.push({ by: null, what: `Moved up (${nameOf(step.userId)} is away)`, at: t })
         activateNextAdd(r, t); changed++
@@ -914,7 +939,7 @@ export function createBroadcasts(d) {
     }
     return changed
   }
-  const addDue = (r, t) => { const s = currentStep(r); if (!s) return false; const top = r.chain.indexOf(s) === r.chain.length - 1; return (!canApprove(s.userId) && !top) || (waitingDays(r, t) >= 2 && !r.reminded?.d2) || (waitingDays(r, t) >= 3 && !r.reminded?.d3) }
+  const addDue = (r, t) => { const s = currentStep(r); if (!s) return false; const top = r.chain.indexOf(s) === r.chain.length - 1; return (!canApprove(s.userId) && !top) || (top && user(s.userId)?.active === false && !!addStandIn(r)) || (waitingDays(r, t) >= 2 && !r.reminded?.d2) || (waitingDays(r, t) >= 3 && !r.reminded?.d3) }
   const msgDue = (x, t) => { const p = x.plan || {}; return [p.failAt, p.deliverAt, p.readAt, p.replyAt, p.openAt].some((v) => v && v <= t) }
   /** Only take the save lock when something is due. */
   const hasWork = (t = now()) => db().broadcastRequests.some((r) => r.status === 'Scheduled' && r.scheduledAt <= t)
@@ -960,7 +985,7 @@ export function createBroadcasts(d) {
     addRequestById, addRequestsFor, addRequestPeople, approveAdd, rejectAdd, cancelAdd, isMyAddTurn, currentStep, waitingForMe,
     templates, templateById, pickableTemplates, saveTemplate, deleteTemplate,
     requestById, scheduledOf, sendPlan, sendBroadcast, cancelBroadcast, dailyUse, scheduledBroadcasts,
-    undoBroadcast, holdingBroadcasts, saveDraft, drafts, deleteDraft, draftProblems, sendTestToMe, myTests, isTested, templateUsage, versionOf,
+    undoBroadcast, holdingBroadcasts, saveDraft, drafts, deleteDraft, draftProblems, sendTestToMe, myTests, isTested, untested, templateUsage, versionOf,
     sendDue, advanceMessages, receiveReply, messagesOf, reportRows, reportCounts, reportLeftOut, productSubscribers, sentRequests, followUpAdds, cleanMembers, runJobs,
     REASONS,
   }

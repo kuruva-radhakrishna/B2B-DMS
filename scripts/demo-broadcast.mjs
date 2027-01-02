@@ -130,6 +130,8 @@ function serviceFor(site) {
     site: { label: SITES[site].name, stages: SITES[site].stages, isInvestor: SITES[site].isInvestor },
   })
   const as = (uid, fn) => { who.id = uid; try { return fn() } finally { who.id = null } }
+  // a test on each channel before a broadcast (2 Jan 2027); a template without an email has only the WhatsApp one
+  const testBoth = (x) => { for (const channel of ['wa', 'email']) try { as(ADMIN, () => bc.sendTestToMe({ ...x, channel })) } catch (e) { if (channel === 'wa') throw e } }
   // everyone the demo touches is remembered first, so --again puts them back exactly
   const demo = s.broadcastDemo = { at: T, v: 2, people: [], clients: [], names: {} }
   const seen = new Set()
@@ -145,7 +147,7 @@ function serviceFor(site) {
   const tpl = (name) => s.broadcastTemplates.find((t) => t.name === name && !t.deletedAt)
   const pick = (ppl) => ppl.map(({ clientId, memberKey, to }) => ({ clientId, memberKey, ...(to ? { to } : {}) }))
   const rememberAll = (ppl) => ppl.forEach((p) => { const c = clients.get(p.clientId); remember(c, c.members.find((m) => m.key === p.memberKey)) })
-  return { s, bc, as, demo, remember, rememberAll, peopleOf, tpl, users, clients, pick }
+  return { s, bc, as, testBoth, demo, remember, rememberAll, peopleOf, tpl, users, clients, pick }
 }
 
 /** Give each sent message of a broadcast a planned path (instead of the simulator's own), then let the service move them. */
@@ -184,7 +186,7 @@ const ADMIN = 'u_admin', PRES = 'u_pres', VP = 'u_vp', DAVID = 'u_tl1', JOHN = '
 
 // ---------------------------------------------------------------- 1. Prospect DMS
 {
-  const x = serviceFor('prospect'); const { s, bc, as, demo, remember, rememberAll, peopleOf, tpl, pick } = x
+  const x = serviceFor('prospect'); const { s, bc, as, testBoth, demo, remember, rememberAll, peopleOf, tpl, pick } = x
   const ncdT = tpl('ncd_new_issue'), rbiT = tpl('rbi_bond_update')
   if (!ncdT || !rbiT) { console.error('Prospect DMS: the broadcast templates ncd_new_issue and rbi_bond_update are missing.'); process.exit(1) }
   const used = new Set() // clients set aside for one purpose
@@ -285,7 +287,7 @@ const ADMIN = 'u_admin', PRES = 'u_pres', VP = 'u_vp', DAVID = 'u_tl1', JOHN = '
     climb(x, r, [istAt(-9, 15, i), istAt(-8, 10, i), istAt(-8, 12, i), istAt(-7, 10, i)])
   })
   // Admin's broadcast to it, tomorrow 11:00 am IST
-  setClock(T - 32 * MIN); as(ADMIN, () => bc.sendTestToMe({ templateId: rbiT.id, values: { rate: '8.05' }, channel: 'wa' })) // V3: a test before every new message
+  setClock(T - 32 * MIN); testBoth({ templateId: rbiT.id, values: { rate: '8.05' } }) // V3: a test before every new message
   setClock(T - 30 * MIN)
   const sched = as(ADMIN, () => bc.sendBroadcast({ listId: fd.id, templateId: rbiT.id, values: { rate: '8.05' }, channels: 'fallback', when: 'at', scheduledAt: istAt(1, 11, 0) }))
 
@@ -308,7 +310,7 @@ const ADMIN = 'u_admin', PRES = 'u_pres', VP = 'u_vp', DAVID = 'u_tl1', JOHN = '
   if (atVp) climb(x, atVp, [istAt(-1, 14, 30)])
 
   // ---- RBI Bond – Jan: Admin sent it 3 days ago (WhatsApp, and email to people without WhatsApp)
-  setClock(istAt(-3, 10, 50)); as(ADMIN, () => bc.sendTestToMe({ templateId: rbiT.id, values: { rate: '8.05' }, channel: 'wa' }))
+  setClock(istAt(-3, 10, 50)); testBoth({ templateId: rbiT.id, values: { rate: '8.05' } })
   setClock(istAt(-3, 10, 55))
   const sent = as(ADMIN, () => bc.sendBroadcast({ listId: rbi.id, templateId: rbiT.id, values: { rate: '8.05' }, channels: 'fallback', when: 'now' }))
   setClock(istAt(-3, 11, 0)); bc.sendDue(sent.id)
@@ -325,14 +327,14 @@ const ADMIN = 'u_admin', PRES = 'u_pres', VP = 'u_vp', DAVID = 'u_tl1', JOHN = '
 
 // ---------------------------------------------------------------- 2. Investor DMS
 {
-  const x = serviceFor('investor'); const { bc, as, rememberAll, peopleOf, tpl, pick } = x
+  const x = serviceFor('investor'); const { bc, as, testBoth, rememberAll, peopleOf, tpl, pick } = x
   const sipT = tpl('sip_topup_dec')
   if (!sipT) { console.error('Investor DMS: the broadcast template sip_topup_dec is missing.'); process.exit(1) }
   setClock(istAt(-6, 11, 50))
   const sip = as(ADMIN, () => bc.createList({ name: 'SIP top-up – Dec', description: 'Investors who said they could raise their SIP from January.', addMode: 'direct' }))
   const ppl = take(peopleOf(JOHN), 8); rememberAll(ppl)
   setClock(istAt(-6, 12, 10)); as(JOHN, () => bc.addPeople(sip.id, pick(ppl)))
-  setClock(istAt(-1, 11, 5)); as(ADMIN, () => bc.sendTestToMe({ templateId: sipT.id, values: { fund: 'Money Honey Flexi Cap', amount: '₹2,000 a month' }, channel: 'email' }))
+  setClock(istAt(-1, 11, 5)); testBoth({ templateId: sipT.id, values: { fund: 'Money Honey Flexi Cap', amount: '₹2,000 a month' } })
   setClock(istAt(-1, 11, 10))
   const r = as(ADMIN, () => bc.sendBroadcast({ listId: sip.id, templateId: sipT.id, values: { fund: 'Money Honey Flexi Cap', amount: '₹2,000 a month' }, channels: 'both', when: 'now' }))
   setClock(istAt(-1, 11, 15)); bc.sendDue(r.id)

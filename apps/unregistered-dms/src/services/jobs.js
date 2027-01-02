@@ -11,7 +11,7 @@ import { rerouteDeactivatedApprovers } from './approvals'
 import { notify } from './notify'
 import { fullName, runClocks } from './lifecycle'
 import { workableMembers, normalize } from './family'
-import { eventLink, refreshMeets, pullMeetingData, publishDirectory, runBulkJobs, runLiveNudges, cancelReleasedRegistrations } from './meetings'
+import { eventLink, refreshMeets, pullMeetingData, publishDirectory, runBulkJobs, runLiveNudges, cancelReleasedRegistrations, cancelClosedMeetings } from './meetings'
 import { runJobs as runBroadcastJobs } from './broadcasts'
 import { runLndJobs } from './lnd'
 import { runEventReminders } from '@mh/core-ui/meet/eventReminders.js'
@@ -64,6 +64,7 @@ export function startBackgroundJobs() {
   every('busy', 60000, publishBusy, 5000)
   every('meets', 60000, refreshMeets, 4000) // the company's bulk meets and settings: new, moved or cancelled (docs/MEETINGS_V3_REPORT.md)
   every('releasedMeets', 5000, cancelReleasedRegistrations, 4500) // places of people who went to the Pool or Junk (OQ-53)
+  every('closedMeetings', 5000, cancelClosedMeetings, 5500) // Google Meet links of meetings closed because the client left the RM
   every('meetDirectory', 300000, publishDirectory, 6000) // this website's employees for "Who can invite" (no client data)
   every('bulkSchedule', 60000, runBulkJobs, 8000) // each meet's reminders and automatic client messages, then the counts (docs/MEETINGS_V3_REPORT.md)
   every('liveNudge', 60000, runLiveNudges, 10000) // a running meet: tell each IS who has not joined, 10 minutes in (9 Dec 2026)

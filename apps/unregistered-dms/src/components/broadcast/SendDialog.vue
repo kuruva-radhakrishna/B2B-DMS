@@ -14,7 +14,7 @@
 import { ref, computed, watch, nextTick } from 'vue'
 import { Dialog, Button, Popover, toast } from 'frappe-ui'
 import { useDb } from '@/stores/db'
-import { pickableTemplates, templateById, listById, sendPlan, sendBroadcast, settings, dailyUse, sendTestToMe, isTested, templateUsage, undoBroadcast, saveDraft, requestById, draftProblems } from '@/services/broadcasts'
+import { pickableTemplates, templateById, listById, sendPlan, sendBroadcast, settings, dailyUse, sendTestToMe, untested, templateUsage, undoBroadcast, saveDraft, requestById, draftProblems } from '@/services/broadcasts'
 import { valueFields, valuesProblem, displayValues, fillTemplate, previewHtml, REASONS, CHANNEL_MODES, channelModeOf, hasEmail, usesWa, usesEmail, windowText, inWindow, quickTimes, waCategoryOf, WA_BODY_LIMIT, WA_WARN, UNDO_SECONDS } from '@mh/core-ui/broadcast/rules.js'
 import { toIstInput, fromIstInput, istLong } from '@mh/core-ui/broadcast/time.js'
 import { bulkSettingsOf } from '@mh/core-ui/meet/bulk.js'
@@ -95,7 +95,9 @@ const emailTextHtml = computed(() => (hasEmail(tpl.value) ? previewHtml(tpl.valu
 const step1 = (d) => { who.value = (who.value + d + going.value.length) % Math.max(1, going.value.length) }
 
 // ---- test to me (DECISION-BC-V3-01)
-const tested = computed(() => !!tpl.value && !valuesWrong.value && isTested(tpl.value, f.value.values))
+// a test on each channel the broadcast will go out on (2 Jan 2027)
+const testMissing = computed(() => (!tpl.value || valuesWrong.value ? 'Send yourself a test first.' : untested(tpl.value, f.value.values, plan.value?.counts)))
+const tested = computed(() => !testMissing.value)
 function test(channel) {
   error.value = ''
   try {
@@ -122,7 +124,7 @@ const dailyPct = (n) => Math.min(100, Math.round((n / Math.max(1, daily.value.li
 // ---- what stops the next step or the send, in plain words (shown in the footer)
 const block1 = computed(() => (!tpl.value ? 'Pick a template.' : valuesWrong.value || ''))
 const block2 = computed(() => (listGone.value ? 'This list no longer exists.' : !plan.value?.counts.ok ? 'Nobody in this list can receive it on these channels.' : tooMany.value ? `At most ${s.value.maxList} people per broadcast.` : noEmail.value && usesEmail(f.value.channels) ? 'This template has no email. Choose WhatsApp only.' : ''))
-const block3 = computed(() => block1.value || block2.value || (!tested.value ? 'Send yourself a test first.' : '') || atProblem.value)
+const block3 = computed(() => block1.value || block2.value || testMissing.value || atProblem.value)
 const blocker = computed(() => (step.value === 1 ? block1.value : step.value === 2 ? block2.value : block3.value))
 const big = computed(() => f.value.when === 'now' && (plan.value?.counts.ok || 0) > s.value.confirmOver)
 function goTo(n) { if (n <= step.value || (n === 2 && !block1.value) || (n === 3 && !block1.value && !block2.value)) { step.value = n; error.value = '' } }

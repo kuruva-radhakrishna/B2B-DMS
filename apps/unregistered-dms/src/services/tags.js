@@ -7,7 +7,7 @@
 import { watch } from 'vue'
 import { useDb } from '@/stores/db'
 import { TAG_COLORS, cleanTagName, tagNameProblem, tagLimitProblem, nextColor, byName } from '@mh/core-ui/clients/tags.js'
-import { canOpenClient, downline } from '@/services/access'
+import { canOpenClient, downline, isLndRole } from '@/services/access'
 import { SITE } from '@/site'
 
 // the sections that have tags, and how messages name them ("You can have up to 10 tags in Leads")
@@ -37,7 +37,7 @@ export function tagsOf(c, index = myTagIndex()) {
   return c.tagIds.map((id) => index.get(id)).filter((t) => t && t.section === c.stage).sort(byName)
 }
 /** Can the signed-in person tag this family: a section with tags, and a family they can open. */
-export const canTag = (c) => !!c && isTagSection(c.stage) && canOpenClient(c)
+export const canTag = (c) => !!c && isTagSection(c.stage) && canOpenClient(c) && !isLndRole(db().me?.role) // L&D see records, they don't tag them
 export const familyCount = (tagId) => db().clients.reduce((n, c) => n + (c.tagIds?.includes(tagId) ? 1 : 0), 0)
 
 function own(tagId) {

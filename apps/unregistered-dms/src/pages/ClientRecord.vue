@@ -103,7 +103,7 @@ const selfReg = computed(() => {
   const m = client.value.members.find((x) => x.key === s.memberKey); return m ? { ...s, name: fullName(m) } : null
 })
 function reviewSelfReg() { preverify.value = selfReg.value.memberKey; convertRef.value?.openWizard() }
-if (route.query.selfreg) setTimeout(() => convertRef.value?.openWizard(), 400)
+if (route.query.selfreg) setTimeout(() => { if (canConvert.value) convertRef.value?.openWizard() }, 400) // only for someone who may register this client
 async function doRetry() { try { await retryHandover(failedH.value.id); toast.success('Conversion sent again.') } catch (e) { toast.error(e.message) } }
 function doRevert() {
   const id = failedH.value.id

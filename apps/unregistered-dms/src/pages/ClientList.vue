@@ -5,18 +5,18 @@
 // internally): Client ID · Name · Members · Registered from · Registered On · Registered By. No timers, no bulk actions,
 // nothing to call or message. Admin sees all, an RM the ones they registered, TL+ their team's.
 import { earliestPer } from '@mh/core-ui/byId.js'
-import { computed, ref, onMounted } from 'vue'
+import { computed, ref, onMounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { Button, dialog, toast } from 'frappe-ui'
 import { useDb } from '@/stores/db'
 import { useList } from '@/composables/useList'
 import { PRODUCT_INTEREST, productWords, LANGUAGES } from '@/data/masters'
 import { visibleUserIds, isSupervisor, isAdmin, hasSwitch } from '@/services/access'
-import { clientName, fullName, primaryMobile, remDays, cityState, moveToLead, adminJunk, adminAssign, adminRelease } from '@/services/lifecycle'
+import { clientName, fullName, primaryMobile, remDays, cityState, moveManyToLead, adminJunk, adminAssign, adminRelease } from '@/services/lifecycle'
 import JunkDialog from '@/components/modals/JunkDialog.vue'
 import { myPendingApprovals } from '@/services/approvals'
 import { fmtDateTime, fmtDate, fmtMobile, now, maskPhoneX, maskId } from '@/utils/format'
-import { isFullyConverted, isInvestorMember, MASK } from '@/services/family'
+import { isFullyConverted, detailsHidden, investorTag, MASK } from '@/services/family'
 import PageHeader from '@/components/PageHeader.vue'
 import ListToolbar from '@/components/ListToolbar.vue'
 import DataTable from '@/components/DataTable.vue'
@@ -54,7 +54,7 @@ const source = () => {
   return db.clients.filter((c) => c.stage === props.stage && (isAdmin() || taught.has(c.id) || ids.includes(isFamily ? c.registeredBy || c.assignedTo : c.assignedTo))).map((c) => {
     return {
     lastCalledDays: daysAgo(c.lastCallAt),
-    id: c.id, c, ...tagFields(c, tix), name: clientName(c), mobile: primaryMobile(c), firm: c.members[0].extra?.firm_name || '-', arn: maskId(c.members[0].extra?.arn || '-'), rawArn: c.members[0].extra?.arn || '', primaryInvestor: isInvestorMember(c.members[0]), language: c.members[0].language || '-',
+    id: c.id, c, ...tagFields(c, tix), name: clientName(c), mobile: primaryMobile(c), firm: c.members[0].extra?.firm_name || '-', arn: maskId(c.members[0].extra?.arn || '-'), rawArn: c.members[0].extra?.arn || '', primaryInvestor: detailsHidden(c, c.members[0]), invTag: investorTag(c.members[0]), language: c.members[0].language || '-',
     familyId: c.familyId, convertedOn: c.registeredAt || c.convertedAt || null, fully: isFullyConverted(c),
     clientId: c.id, registeredFrom: c.registeredFromStage || '-', registeredBy: c.registeredBy || c.assignedTo,
     total: c.members.length, allNames: c.members.map(fullName).join(' '),
@@ -103,7 +103,7 @@ const quick = computed(() => {
   return [
     { key: 'language', label: 'Language', multiple: true, searchable: true, options: LANGUAGES },
     { key: 'product', label: 'Product Interest', multiple: true, options: PRODUCT_INTEREST.map((p) => ({ label: p.label, value: p.key })) },
-    { key: 'callStatus', label: 'Call Status', options: ['Followup', 'Not Interested', 'Wrong Number', 'Disconnected'] },
+    { key: 'callStatus', label: 'Call Status', options: ['Followup', 'Bulk meet', 'Not Interested', 'Wrong Number', 'Disconnected'] },
     ...(isSupervisor() ? [assignedQuick()] : []),
   ]
 })
@@ -134,6 +134,7 @@ const createOpen = ref(false)
 const reviewReq = ref(null); const reviewOpen = ref(false)
 const pendingNew = computed(() => (props.stage === 'Prospect' ? myPendingApprovals().filter((a) => a.category === 'New Prospect') : []))
 function openReview(req) { reviewReq.value = req; reviewOpen.value = true }
+watch(() => route.query.review, (id) => { const r = id && db.approvals.find((a) => a.id === id); if (r) openReview(r) }) // also when this list is already open
 onMounted(() => { if (route.query.review) { const r = db.approvals.find((a) => a.id === route.query.review); if (r) openReview(r) } })
 const myRequests = computed(() => db.approvals.filter((a) => a.category === 'New Prospect' && a.requestedBy === db.sessionUserId && a.status === 'Pending'))
 // the approval banners close with × (10 Dec 2026): hidden for this session until a new request comes in
@@ -161,7 +162,7 @@ function doJunk(comment) { try { adminJunk(selection.value, comment); toast.succ
 const bcItem = { label: 'Add to broadcast list', icon: 'lucide-megaphone', onClick: () => bc.start() }
 const bulkMenu = computed(() => isFamily ? [] : [bcItem, ...tagItem(), ...(!isAdmin() ? [] : [
   { label: 'Assign to', icon: 'lucide-user-plus', onClick: () => (pickOpen.value = true) },
-  ...(props.stage === 'Prospect' ? [{ label: 'Move to Lead', icon: 'lucide-arrow-right', onClick: () => { selection.value.forEach((id) => moveToLead(db.clientById(id))); toast.success('Moved to Lead'); selection.value = [] } }] : []),
+  ...(props.stage === 'Prospect' ? [{ label: 'Move to Lead', icon: 'lucide-arrow-right', onClick: () => { try { moveManyToLead(selection.value); toast.success('Moved to Lead'); selection.value = [] } catch (e) { toast.error(e.message) } } }] : []),
   { label: 'Release to Pool', icon: 'lucide-undo-2', onClick: () => dialog.confirm({ title: 'Release to Pool?', message: `${selection.value.length} record(s) will return to the Pool.`, onConfirm: () => { try { adminRelease(selection.value); toast.success('Released to Pool'); selection.value = [] } catch (e) { toast.error(e.message) } } }) },
   { label: 'Junk', icon: 'lucide-trash-2', theme: 'red', onClick: () => (junkOpen.value = true) },
 ])])
@@ -181,6 +182,7 @@ const bulkMenu = computed(() => isFamily ? [] : [bcItem, ...tagItem(), ...(!isAd
     <div v-if="bannerShown('mine', myRequests)" class="flex flex-wrap items-center gap-2 border-b bg-surface-gray-1 px-5 py-1.5 text-sm text-ink-gray-6">
       <span class="lucide-hourglass size-3.5" />Your Prospect requests awaiting approval:
       <button v-for="r in myRequests" :key="r.id" class="underline" @click="openReview(r)">{{ r.payload.client.members[0].first_name }}</button>
+      <button type="button" class="ml-2 underline" data-testid="all-requests" @click="router.push('/approvals')">See all requests</button>
       <button type="button" class="ml-auto rounded-4 p-1 hover:bg-surface-gray-3" aria-label="Close" title="Not now" @click="hideBanner('mine', myRequests)"><span class="lucide-x block size-3.5" /></button>
     </div>
     <ListToolbar v-model:search="search" v-model:quick-values="quickValues" v-model:advanced="advanced" v-model:sort="sort"
@@ -191,7 +193,7 @@ const bulkMenu = computed(() => isFamily ? [] : [bcItem, ...tagItem(), ...(!isAd
     <DataTable :bulk-options="bulkMenu" v-model:selection="selection" :columns="columns" :rows="rows" :loading="loading" :selectable="!isFamily" :row-class="bc.rowClass"
       :empty-text="`No ${title.toLowerCase()} found`" @row-click="openRecord">
       <template #bulk><BulkTag v-if="isTagSection(stage)" v-model:open="tagOpen" :selection="selection" :section="stage" @done="selection = []" /></template>
-      <template #cell-name="{ row }"><span class="flex min-w-0 items-center gap-2" data-testid="name-cell"><span class="flex items-center"><UserChip :name="row.name" /><span class="sr-only">{{ row.name }}</span><span v-if="row.primaryInvestor" class="ml-1.5 rounded-4 border border-outline-green-3 bg-surface-green-1 px-1 text-2xs font-semibold text-ink-green-7">INVESTOR</span></span><TagDots :tags="row.tags" /></span></template>
+      <template #cell-name="{ row }"><span class="flex min-w-0 items-center gap-2" data-testid="name-cell"><span class="flex items-center"><UserChip :name="row.name" /><span class="sr-only">{{ row.name }}</span><span v-if="row.invTag && !isFamily" class="ml-1.5 whitespace-nowrap rounded-4 border border-outline-green-3 bg-surface-green-1 px-1 text-2xs font-semibold text-ink-green-7">{{ row.invTag }}</span></span><TagDots :tags="row.tags" /></span></template>
       <template #cell-mobile="{ row }"><span class="tabular" :class="row.primaryInvestor && 'text-ink-gray-5'">{{ row.primaryInvestor ? MASK : maskPhoneX(row.mobile) }}</span></template>
       <template #cell-arn="{ row }"><span class="tabular text-ink-gray-7">{{ row.arn }}</span></template>
       <template #cell-familyId="{ row }"><span class="tabular text-ink-gray-7">{{ row.familyId }}</span></template>

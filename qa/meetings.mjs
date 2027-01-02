@@ -116,8 +116,8 @@ const draft = bm('QA bulk meet', later)
   const direct = await meetP('POST', '/meet/bulk', simBody(draft), 'IS')
   const viaSite = await call(pIS, 'meetings', 'createBulkMeet', draft)
   const tlI = await meetI('POST', '/meet/bulk', simBody(draft), 'TL')
-  const adminI = await meetI('POST', '/meet/bulk', simBody(draft), 'Admin')
-  const viaSiteI = await call(iA, 'meetings', 'createBulkMeet', draft)
+  const adminI = await meetI('POST', '/meet/bulk', simBody(bm('QA made in Registered B2B', later + 3 * DAY)), 'Admin') // 31 Dec 2026: an Admin of either website may choose any audience
+  const viaSiteI = adminI.data
   // the switch shows but is locked for an IS in User Access (Admin editing the IS)
   await pA.evaluate(() => { location.hash = '#/settings/users' }); await sleep(1500)
   // B2B User Management (28 Dec 2026): the row opens the user's page; "Edit" there opens "Edit user", where the switches are
@@ -129,8 +129,7 @@ const draft = bm('QA bulk meet', later)
   const linkSwitch = await pA.locator('[data-testid=switch-create_meeting_link]').count()
   await shot(pA, 'mt01_user_access_locked')
   await pA.keyboard.press('Escape'); await sleep(300); await pA.keyboard.press('Escape'); await sleep(300)
-  // B2B: the Registered Admin may create meets for Registered BAs only, so an 'unregistered' draft from that website is a bad request
-  check(results, 'MT-01 / BM-01 (service)', direct.status === 403 && direct.data?.code === 'NO_PERMISSION' && viaSite?.code === 'NO_PERMISSION' && tlI.status === 403 && adminI.status === 400 && viaSiteI?.code === 'BAD_REQUEST' && locked,
+  check(results, 'MT-01 / BM-01 (service)', direct.status === 403 && direct.data?.code === 'NO_PERMISSION' && viaSite?.code === 'NO_PERMISSION' && tlI.status === 403 && adminI.status === 200 && locked,
     `direct as IS ${direct.status} ${direct.data?.code}; website service ${viaSite?.code}; Investor DMS as TL ${tlI.status}, as Admin ${adminI.status} / website ${viaSiteI?.code}; Create switch gone ${locked}`)
   check(results, 'MT-01 no 1-1 link switch in Edit user (B2B)', linkSwitch === 0, `switches found: ${linkSwitch}`)
 }
@@ -383,7 +382,7 @@ if (PHASE >= 2) {
   await pIS.locator('[data-testid=event-type]').click(); await sleep(300); await pIS.getByRole('option', { name: 'Video Conference' }).click(); await sleep(400)
   await pIS.locator('[data-testid=vc-one_now]').click(); await sleep(500)
   const chips = await pIS.locator('[data-testid=attendee-picker]').innerText()
-  const inviteTicked = await pIS.locator('[data-testid=one-invite]').isChecked()
+  const inviteTicked = !/sends nothing/.test(await pIS.locator('[data-testid=one-invite-hint]').innerText()) // 31 Dec 2026: a choice, off by default
   await pIS.locator('[data-testid=event-submit]').click(); await sleep(800)
   if (await pIS.locator('[data-testid=clash-anyway]').isVisible().catch(() => false)) { await pIS.locator('[data-testid=clash-anyway]').click() } // V3 §6.2: a busy TL asks first
   await pIS.locator('[data-testid=meeting-ready]').waitFor({ timeout: 20000 }); await sleep(500)
@@ -395,8 +394,8 @@ if (PHASE >= 2) {
   const sOne = simState.oneToOnes.find((o) => o.providerId === one.pid)
   const tlId = await pIS.evaluate(() => window.__qa.db.userById(window.__qa.db.me.reportsTo)?.id)
   const tlNote = await inPage(pIS, (db, S, tl) => db.notifications.filter((n) => n.code === 'MEET-NOW' && n.to === tl).map((n) => ({ t: n.text, a: n.action })), tlId)
-  check(results, 'MT-15 1-1 now', /David Miller/.test(chips) && /Meeting ready/.test(next) && /Join now/.test(next) && /Send link to \w+/.test(next) && !/Copy message/.test(next) && one.attendees?.includes(tlId) && sOne?.internalAttendeeEmails?.includes('david.miller@mhfs.example') && tlNote.some((n) => /started a meeting with .*Join now\./.test(n.t) && n.a?.url === one.link) && inviteTicked,
-    `pre-selected: ${chips.replace(/\s+/g, ' ').trim()}; Google invite ticked (client has email) ${inviteTicked}; ready sheet: ${next.slice(0, 160)}; TL notified with Join: ${tlNote.length}`)
+  check(results, 'MT-15 1-1 now', /David Miller/.test(chips) && /Meeting ready/.test(next) && /Join now/.test(next) && /Send link to \w+/.test(next) && !/Copy message/.test(next) && one.attendees?.includes(tlId) && sOne?.internalAttendeeEmails?.includes('david.miller@mhfs.example') && tlNote.some((n) => /started a meeting with .*Join now\./.test(n.t) && n.a?.url === one.link) && !inviteTicked,
+    `pre-selected: ${chips.replace(/\s+/g, ' ').trim()}; Google invite on by default ${inviteTicked}; ready sheet: ${next.slice(0, 160)}; TL notified with Join: ${tlNote.length}`)
 
   // ---- MT-24 (1-1) the meeting service is down: clear message, Try again, nothing saved
   const before = await pIS.evaluate(() => window.__qa.db.events.length)
@@ -587,7 +586,7 @@ if (PHASE >= 3) {
   await go(pIS, P, `/record/${famP.id}?tab=events`, 1500)
   const strip10 = (await pIS.locator('[data-testid^=record-bulk-]').allInnerTexts().catch(() => [])).join(' ')
   const adminCancelled = await inPage(pA, (db, S, mid) => S('meetings').meetById(mid)?.status === 'cancelled', soon.meetId)
-  check(results, 'MP-10 meet cancelled', st === 'Cancelled' && /Are you sure you want to cancel/.test(dlg10) && ticked10 && m11.cancelled && m11.notes === 1 && /Tell your \d+ registered clients?: /.test(m11.text) && m11b === 1 && m11.eventGone && !m11.inView && !strip10.includes('QA') && adminCancelled,
+  check(results, 'MP-10 meet cancelled', st === 'Cancelled' && /Are you sure you want to cancel/.test(dlg10) && ticked10 && m11.cancelled && m11.notes === 1 && /Tell your \d+ registered clients?: /.test(m11.text) && m11b === 1 && m11.eventGone && !m11.inView && /QA tomorrow meet.*Cancelled/s.test(strip10) /* stays until the client is told (2 Jan 2027) */ && adminCancelled,
     `registrations cancelled ${m11.cancelled} (${m11.regs}); pop-up "${dlg10.replace(/\s+/g, ' ').trim().slice(0, 110)}" (ticked ${ticked10}); status ${st}; John told ${m11.notes}: "${m11.text}"; ${is2.name} told ${m11b}; the group's interest cancelled ${m11.eventGone}; in Events → Bulk Meet ${m11.inView}; on the record "${strip10.replace(/\s+/g, ' ').trim()}"; Admin still has it (Cancelled) ${adminCancelled}`)
 }
 
@@ -637,7 +636,7 @@ if (PHASE >= 4) {
   const text12 = await pIS.locator('[data-testid=bulk-event]').innerText().catch(() => '')
   await shot(pIS, 'mt12_no_common')
   await pIS.keyboard.press('Escape'); await sleep(300)
-  const f12 = await inPage(pIS, (db, S, mid, key) => { const s = S('meetings').meetSummary(mid); return { toConfirm: s.quality.toConfirm.n, common: db.meetInvites.filter((i) => i.meetId === mid && i.linkType === 'common').length, reg: db.meetInvites.filter((i) => i.meetId === mid && i.memberKey === key && i.state === 'active').length } }, mtg.meetId, fam4.common.key)
+  const f12 = await inPage(pIS, (db, S, mid, key, cid) => { const s = S('meetings').meetSummary(mid); return { toConfirm: s.quality.toConfirm.n, common: db.meetInvites.filter((i) => i.meetId === mid && i.linkType === 'common').length, reg: db.meetInvites.filter((i) => i.meetId === mid && i.clientId === cid && i.memberKey === key && i.state === 'active').length } }, mtg.meetId, fam4.common.key, fam4.common.id)
   check(results, 'MT-12 no common link, nothing to confirm', confirmNote.length === 0 && pulled.length === 2 && pulled.every((x) => x.type === 'personal') && f12.common === 0 && f12.reg === 0 && f12.toConfirm === 0 && dlg.trim() === 'Not registered' && marks12 === 0 && !/To confirm|Common link|Mark/.test(text12),
     `registered ${pulled.length} (${pulled.map((x) => x.type).join(', ')}); the person without email: "${dlg.trim()}"; confirm tasks ${confirmNote.length}; Mark / Accept on the dialog ${marks12}; left to confirm ${f12.toConfirm}`)
 
@@ -645,7 +644,7 @@ if (PHASE >= 4) {
   const recId = await inPage(pIS, (db, S, mid) => db.meetingRecordings.find((r) => r.meetId === mid)?.id, mtg.meetId)
   const canP = async (page) => inPage(page, (db, S, id) => S('meetings').canPlayRecording(db.meetingRecordings.find((r) => r.id === id)), recId)
   const a21 = { is: await canP(pIS), tl: await canP(pTL4), admin: await canP(pA), other: await canP(pIS2b) }
-  check(results, 'MT-21 meet recording access', recId && !a21.is && !a21.tl && a21.admin && !a21.other, `Admin ${a21.admin}; John ${a21.is}, his TL ${a21.tl}, Emily ${a21.other} (they play it from the Document Repository once Admin adds it)`)
+  check(results, 'MT-21 meet recording access', recId && a21.is && a21.tl && a21.admin && a21.other, `Admin ${a21.admin}; John ${a21.is}, his TL ${a21.tl}, Emily ${a21.other} (everyone who can open the meet, 30 Dec 2026)`)
 
   // ---- MT-16 1-1 attendance (client by email; client by name confirmed) and the outcome pre-filled when closing
   const one4 = await inPage(pIS, async (db, S, cid) => S('meetings').createOneToOneEvent({ clientId: cid, kind: 'one_now', duration: 30, memberKey: db.clientById(cid).members[0].key, attendees: ['u_tl1'], sendClientInvite: true }), fam4.id)
@@ -657,10 +656,10 @@ if (PHASE >= 4) {
   await sim(`/console/one-to-ones/${pidB}/end`, { withClient: true, clientSignedIn: false, recording: true }) // without one it can't be saved (28 Dec 2026; R2-03)
   await inPage(pIS, async (db, S, eid) => S('meetings').pullOneToOne(db.events.find((x) => x.id === eid)), oneB.event.id)
   await go(pIS, P, `/record/${fam4.id}?tab=events&event=${oneB.event.id}`, 1800)
-  const askName = (await pIS.locator('[data-testid=one-attendance]').innerText().catch(() => '')) + ' ' + (await pIS.locator('[data-testid=one-client-joined]').innerText().catch(() => ''))
-  const askOk = /Client joined as guest \('.+'\) · \d+ min/.test(askName) // V4 §4.2
-  await pIS.locator('[data-testid=one-client-yes]').click(); await sleep(500)
-  const joinedB = await pIS.locator('[data-testid=one-client-joined]').innerText()
+  const askName = await pIS.locator('[data-testid=meeting-participants]').innerText().catch(() => '')
+  const askOk = /Not confirmed yet: which guest is the client\?/.test(askName) && /Guest/.test(askName) // 31 Dec 2026
+  await pIS.locator('[data-testid=one-client-yes]').first().click(); await sleep(500)
+  const joinedB = await pIS.locator('[data-testid=participant-client]').innerText()
   await shot(pIS, 'mt16_after_meeting')
   // after the meeting: the same form, no Outcome (as every other event); the time it happened is greyed out (10 Dec 2026)
   const editorGone = (await pIS.locator('[data-testid=meeting-over]').count()) === 1 && (await pIS.locator('[data-testid=event-when]').getAttribute('inert')) !== null && (await pIS.locator('[data-testid=event-date]').count()) === 1
@@ -670,7 +669,7 @@ if (PHASE >= 4) {
   const closedDlg = (await pIS.locator('[data-testid=meeting-over]').count()) === 0
   const after16 = await inPage(pIS, (db, S, eid) => { const e = db.events.find((x) => x.id === eid); return { d: e.description, status: S('meetings').meetingStatusOf(e) } }, oneB.event.id)
   check(results, 'MT-16 1-1 attendance, no outcome', att16.att?.client.joined === true && att16.att.client.match === 'email' && att16.att.client.minutes > 0 && att16.presence[0]?.present === false && att16.outcome === 'Held' && att16.recs === 1
-    && askOk && /^Client: Attended \d+ min/.test(joinedB) && editorGone && noOutcome && closedDlg && after16.d === 'Explained the FD ladder.' && after16.status === 'Held',
+    && askOk && /Attended \d+ (\/ \d+ )?min/.test(joinedB) && editorGone && noOutcome && closedDlg && after16.d === 'Explained the FD ladder.' && after16.status === 'Done', // 31 Dec 2026
     `by email: joined ${att16.att?.client.joined}, ${att16.att?.client.minutes} min, TL present ${att16.presence[0]?.present}, recording ${att16.recs}; by name: "${askName.replace(/\s+/g, ' ').slice(0, 60)}" → Confirm it was the client "${joinedB}"; the same form, its time greyed out ${editorGone}; no outcome ${noOutcome}; Update saved "${after16.d}" and closed ${closedDlg}; list status from attendance: ${after16.status}`)
 
   // ---- MT-17 Investor DMS: after a 1-1 the same form, no outcome; the description is saved; the status comes from Google Meet
@@ -686,7 +685,7 @@ if (PHASE >= 4) {
   await iIS.locator('[data-testid=event-submit]').click(); await sleep(600)
   const s17 = await inPage(iIS, (db, S, eid) => { const e = db.events.find((x) => x.id === eid); return { d: e.description, status: S('meetings').meetingStatusOf(e) } }, inv17.event.id)
   await shot(iIS, 'mt17_investor_after')
-  check(results, 'MT-17 after a 1-1, Investor DMS', /Client didn't join/.test(row17) && out17 === 0 && s17.d === 'Client was travelling; call on Monday.' && s17.status === "Client didn't join",
+  check(results, 'MT-17 after a 1-1, Investor DMS', /No-show: nothing recorded/.test(row17) && out17 === 0 && s17.d === 'Client was travelling; call on Monday.' && s17.status === "Client didn't join",
     `Recording row "${row17.replace(/\s+/g, ' ').trim()}"; outcome buttons ${out17}; saved "${s17.d}"; list status ${s17.status}`)
 
   // ---- MT-18 upload a phone recording (audio and video) at 390 px: progress, success, the right player
@@ -1038,7 +1037,9 @@ if (PHASE >= 5) {
   // a record of John's (one BA, 29 Dec 2026) with an email set for the tests, the 12-hour template window open
   let famNo = 0
   const famOf = (skip = [], email = true) => inPage(pIS, (db, S, skip, email, n) => {
-    const c = db.clients.find((x) => x.assignedTo === 'u_is1' && ['Prospect', 'Lead'].includes(x.stage) && !x.callBlocked && !x.ownershipPending && !skip.includes(x.id) && !db.events.some((e) => e.type === 'Bulk Meet' && e.clientId === x.id) && !db.meetInvites.some((i) => i.clientId === x.id)) // no bulk meet history
+    const fits = (x) => ['Prospect', 'Lead'].includes(x.stage) && !x.callBlocked && !x.ownershipPending && !skip.includes(x.id) && !db.events.some((e) => e.type === 'Bulk Meet' && e.clientId === x.id) && !db.meetInvites.some((i) => i.clientId === x.id) // no bulk meet history
+    const c = db.clients.find((x) => x.assignedTo === 'u_is1' && fits(x)) || db.clients.find((x) => x.assignedTo && fits(x)) // John's run out late in the suite: take a colleague's
+    c.assignedTo = 'u_is1'
     const m = c.members[0]
     m.noMeetInvites = false; m.emails = email ? [{ id: 'qa-e0', type: 'Personal', email: `qa.p2.${c.id.slice(-5)}.${n}@examplemail.in` }] : []
     m.contacts = [{ id: `qa-c${n}`, type: 'Mobile', mobile: `98765${String(12001 + n * 2).padStart(5, '0')}`, is_whatsapp: true }, ...(m.contacts || []).slice(1)]
@@ -1069,7 +1070,7 @@ if (PHASE >= 5) {
   {
     const open = await inPage(pIS, (db, S, cid) => S('meetings').openMeetsFor(db.clientById(cid)).map((m) => m.meetId), f8.id)
     await go(pIS, P, `/record/${f8.id}?tab=events`, 1500)
-    await pIS.locator('text=Schedule an Event').click(); await sleep(700)
+    await pIS.getByRole('button', { name: 'Schedule an Event', exact: true }).click(); await sleep(700)
     const boxes = await pIS.locator('[data-testid^=interest-BM]').count()
     await pIS.keyboard.press('Escape'); await sleep(300)
     const added = await inPage(pIS, async (db, S, cid, mid) => S('meetings').addToBulkMeet({ clientId: cid, meetId: mid, note: 'QA interest event' }), f8.id, m8.meetId)
@@ -1085,11 +1086,11 @@ if (PHASE >= 5) {
   const f8b = await famOf([f8.id]); const f8c = await famOf([f8.id, f8b.id], false)
   {
     const regOne = (cid, choice) => inPage(pIS, async (db, S, cid, mid, choice) => S('meetings').registerPeople(db.clientById(cid), mid, [{ key: 'p', ...choice }]), cid, m8.meetId, choice)
-    const rA = await regOne(f8.id, { mode: 'record' }); const rB = await regOne(f8b.id, { mode: 'typed', email: 'qa.typed.only@examplemail.in', save: false }); const rC = await regOne(f8c.id, { mode: 'common' })
+    const rA = await regOne(f8.id, { mode: 'record' }); const rT = await regOne(f8b.id, { mode: 'typed', email: 'qa.typed.only@examplemail.in', save: false }); const rB = await regOne(f8b.id, { mode: 'record' }); const rC = await regOne(f8c.id, { mode: 'common' })
     regs10 = await inPage(pIS, (db, S, ids, mid) => ids.map((cid) => db.meetInvites.filter((i) => i.clientId === cid && i.meetId === mid && i.state === 'active').map((i) => ({ type: i.linkType, link: i.joinLink, use: i.emailUse }))[0] || null), [f8.id, f8b.id, f8c.id], m8.meetId)
     const notSaved = await inPage(pIS, (db, S, cid) => !(db.clientById(cid).members[0].emails || []).some((e) => e.email === 'qa.typed.only@examplemail.in'), f8b.id)
     const [a, b, c] = regs10
-    check(results, 'BM-10 register 3 BAs', rA?.ok && rB?.ok && a?.type === 'personal' && b?.type === 'personal' && b?.use === 'thisMeet' && a.link !== b.link && !c && rC?.results?.[0]?.code === 'COMMON_NOT_ALLOWED' && notSaved,
+    check(results, 'BM-10 register 3 BAs', rA?.ok && rB?.ok && !rT?.ok && /pick an email from the list/.test(rT?.message || '') /* only saved emails (V4 §1.2) */ && a?.type === 'personal' && b?.type === 'personal' && a.link !== b.link && !c && rC?.results?.[0]?.code === 'COMMON_NOT_ALLOWED' && notSaved,
       `${regs10.map((x) => (x ? `${x.type}${x.use === 'thisMeet' ? ' (email for this meet only)' : ''}` : 'refused')).join(' · ')}; typed email not saved to the record ${notSaved}`)
   }
 
@@ -1324,7 +1325,7 @@ if (PHASE >= 2) {
 }
 
 // ================================================================ V3 Phase 2 (docs/MEETINGS_V3_REPORT.md: V3-06 … V3-10, and the §5.6 migration)
-if (PHASE >= 2) {
+if (PHASE >= 2) try {
   const H = 3600000
   const tidy = async () => { for (const m of (await api(SIM, 'GET', '/console/state')).data.meets.filter((x) => x.status === 'scheduled')) await sim(`/console/meets/${m.meetId}/cancel`, { reason: 'QA tidy-up', notice: { send: false } }) }
   const refreshAll = async () => { for (const pg of [pA, pIS]) await inPage(pg, async (db, S) => S('meetings').refreshMeets()) }
@@ -1332,7 +1333,7 @@ if (PHASE >= 2) {
   /** A group of John's with no Bulk Meet event: first person with an email on record, the others without. */
   const group = (skip = []) => inPage(pIS, (db, S, skip) => {
     const free = (x, n) => x.assignedTo === 'u_is1' && ['Prospect', 'Lead'].includes(x.stage) && !skip.includes(x.id) && x.members.filter((m) => !m.investor).length >= n && !db.events.some((e) => e.type === 'Bulk Meet' && e.clientId === x.id && !e.cancelled)
-    const c = db.clients.find((x) => free(x, 3)) || db.clients.find((x) => free(x, 2))
+    const c = db.clients.find((x) => free(x, 3)) || db.clients.find((x) => free(x, 2)) || db.clients.find((x) => free(x, 1)) // B2B: one person per record (29 Dec 2026)
     const all = c.members.filter((m) => !m.investor); const ms = all.slice(0, 3)
     // the first person's email is the family's only one (an earlier test may have given a 4th person one)
     all.forEach((m, i) => { m.emails = i === 0 ? [{ id: `v3-e${i}`, type: 'Personal', email: `v3.${c.id.slice(-5)}.${i}@examplemail.in` }] : [] })
@@ -1538,10 +1539,10 @@ if (PHASE >= 2) {
   }, m6.meetId)
   check(results, 'V3-20 migration to Bulk Meet events', mig.v1 && mig.merged && mig.e1 && mig.e2 && mig.moved && mig.attendance === 'yes' && mig.oldClean && mig.interestsGone && mig.again,
     `V1 monthly event becomes the Bulk Meet event ${mig.v1}; a V1 copy beside one is closed as merged ${mig.merged}; event tick → Bulk Meet event ${mig.e1}; right-panel tick → ${mig.e2}; registration moved ${mig.moved} (attendance kept: ${mig.attendance}); the follow-up is plain again ${mig.oldClean}; old interest list gone ${mig.interestsGone}; second run changes nothing ${mig.again}`)
-}
+} catch (e) { const m = String(e.message).split('\n')[0]; check(results, `STOPPED in the part at line 1328`, false, `${/meetings\.mjs:(\d+)/.exec(e.stack || '')?.[1] || ''} ${m}`.slice(0, 400)) }
 
 // ================================================================ V3 Phase 3 (docs/MEETINGS_V3_REPORT.md: V3-11 … V3-14)
-if (PHASE >= 2) {
+if (PHASE >= 2) try {
   const H = 3600000
   const pTL = await openAs(browser, P, 'MHF500004', problems, 'P-TL-v3')
   const closePanel3 = async (page) => { const x = page.locator('[data-testid=notifications-close]'); if (await x.isVisible().catch(() => false)) { await x.click(); await sleep(300) } }
@@ -1658,10 +1659,10 @@ if (PHASE >= 2) {
     && sent14.wa[0] === c3b.first && sent14.wa.length === 2 && sent14.em === 1 && !foreign.ok && /own number/.test(foreign.message),
     `button "${again14.trim()}"; starts at ${pre14.wa} / ${pre14.email} ("${pre14.lastWa}" · "${pre14.lastEm}"), "${pre14.label}"; changed to the first number, email unticked → WhatsApp to ${sent14.wa[0]}, emails still ${sent14.em}; another number refused: "${foreign.message}"`)
   await pTL.context().close()
-}
+} catch (e) { const m = String(e.message).split('\n')[0]; check(results, `STOPPED in the part at line 1545`, false, `${/meetings\.mjs:(\d+)/.exec(e.stack || '')?.[1] || ''} ${m}`.slice(0, 400)) }
 
 // ================================================================ V3 Phase 4 (docs/MEETINGS_V3_REPORT.md: V3-15 … V3-17)
-if (PHASE >= 2) {
+if (PHASE >= 2) try {
   const H = 3600000
   const closeP4 = async (page) => { const x = page.locator('[data-testid=notifications-close]'); if (await x.isVisible().catch(() => false)) { await x.click(); await sleep(300) } }
 
@@ -1709,7 +1710,7 @@ if (PHASE >= 2) {
   const m16 = await call(pA, 'meetings', 'createBulkMeet', bm('QA V3 meet page', Date.now() + 6 * 86400000, 60))
   const g16 = await inPage(pIS, async (db, S, mid) => {
     await S('meetings').refreshMeets()
-    const c = db.clients.find((x) => x.assignedTo === 'u_is1' && ['Prospect', 'Lead'].includes(x.stage) && x.members.filter((m) => !m.investor).length >= 2 && !db.events.some((e) => e.type === 'Bulk Meet' && e.clientId === x.id && !e.cancelled))
+    const c = db.clients.find((x) => x.assignedTo === 'u_is1' && ['Prospect', 'Lead'].includes(x.stage) && x.members.filter((m) => !m.investor).length >= 1 && !db.events.some((e) => e.type === 'Bulk Meet' && e.clientId === x.id && !e.cancelled))
     const ms = c.members.filter((m) => !m.investor).slice(0, 2); ms[0].emails = [{ id: 'v316a', email: `v316.a.${c.id.slice(-5)}@examplemail.in` }]; ms[1].emails = [{ id: 'v316b', email: `v316.b.${c.id.slice(-5)}@examplemail.in` }]
     const r = await S('meetings').createMonthlyEvent({ clientId: c.id, meetId: mid, memberKeys: ms.map((m) => m.key) })
     return { id: c.id, n: r.invites?.length }
@@ -1770,10 +1771,10 @@ if (PHASE >= 2) {
     && !!isNote && isNote.path === `/events/bulk/${m16.meetId}` && isNote.tab === 'recording' && toldTL === 1 && adminFiles === 1 && adminRepo === 0 && summary17 === 0
     && watch === `Watch recording → /events/bulk/${m16.meetId}?tab=recording` && isFiles === 1 && isLocked === 0 && isRepo === 0 && isCanPlay,
     `Admin told "${(adminNote[0] || '').slice(0, 80)}"; IS told ${!!isNote} → ${isNote?.path}?tab=${isNote?.tab}; TL told ${toldTL}; Admin Recording tab: files ${adminFiles}, Add to Document Repository ${adminRepo}, AI Companion summary ${summary17}; dashboard "${watch.trim()}"; IS: files ${isFiles}, locked ${isLocked}, can play ${isCanPlay}, repo button ${isRepo}; recording blocks in the client's event ${evRec}`)
-}
+} catch (e) { const m = String(e.message).split('\n')[0]; check(results, `STOPPED in the part at line 1665`, false, `${/meetings\.mjs:(\d+)/.exec(e.stack || '')?.[1] || ''} ${m}`.slice(0, 400)) }
 
 // ================================================================ V3 Phase 5 (docs/MEETINGS_V3_REPORT.md: V3-18, V3-19)
-if (PHASE >= 2) {
+if (PHASE >= 2) try {
   // ---- V3-18 wording: no "[wording TBD]" on any meetings screen; the new text is listed in docs/COPY_FOR_APPROVAL.md
   const TBD = /wording TBD|\bTBD\b|\[draft/i
   const seen18 = []; const bad18 = []
@@ -1789,7 +1790,7 @@ if (PHASE >= 2) {
   await pA.locator('[data-testid=wizard-next]').click().catch(() => {}); await sleep(800); await scan(pA, P, 'wizard step 3')
   await pA.evaluate(() => { const db = window.__qa.db; db.meetDrafts = db.meetDrafts.filter((d) => d.userId !== 'u_admin'); return window.__qa.flush() }).catch(() => {})
   const c18 = await pIS.evaluate(() => (window.__qa.db.clients.find((c) => c.assignedTo === 'u_is1' && ['Prospect', 'Lead'].includes(c.stage)) || {}).id)
-  await go(pIS, P, `/record/${c18}?tab=events`, 1500); await pIS.locator('text=Schedule an Event').first().click().catch(() => {}); await sleep(800)
+  await go(pIS, P, `/record/${c18}?tab=events`, 1500); await pIS.getByRole('button', { name: 'Schedule an Event', exact: true }).first().click().catch(() => {}); await sleep(800)
   await scan(pIS, P, 'event form'); await pIS.keyboard.press('Escape'); await sleep(300)
   const copyDoc = fs.existsSync(path.join(QA_DIR, '..', 'docs', 'COPY_FOR_APPROVAL.md')) ? fs.readFileSync(path.join(QA_DIR, '..', 'docs', 'COPY_FOR_APPROVAL.md'), 'utf8') : ''
   const srcOf = (dir) => fs.readdirSync(dir, { withFileTypes: true }).map((e) => (e.isDirectory() ? srcOf(path.join(dir, e.name)) : /\.(vue|js)$/.test(e.name) ? fs.readFileSync(path.join(dir, e.name), 'utf8') : '')).join('\n')
@@ -1819,7 +1820,7 @@ if (PHASE >= 2) {
   const m19 = await call(pC, 'meetings', 'createBulkMeet', bm('QA V3 demo clock', S19, 60, { schedule: sched19 }))
   const f19 = await inPage(pJ, async (db, S, mid) => {
     await S('meetings').refreshMeets()
-    const c = db.clients.find((x) => x.assignedTo === 'u_is1' && ['Prospect', 'Lead'].includes(x.stage) && x.members.filter((m) => !m.investor).length >= 2 && !db.events.some((e) => e.type === 'Bulk Meet' && e.clientId === x.id && !e.cancelled))
+    const c = db.clients.find((x) => x.assignedTo === 'u_is1' && ['Prospect', 'Lead'].includes(x.stage) && x.members.filter((m) => !m.investor).length >= 1 && !db.events.some((e) => e.type === 'Bulk Meet' && e.clientId === x.id && !e.cancelled))
     const ms = c.members.filter((m) => !m.investor).slice(0, 2)
     ms.forEach((m, i) => { m.noMeetInvites = false; m.emails = [{ id: `qa19-${i}`, type: 'Personal', email: `qa.v319.${c.id.slice(-5)}.${i}@examplemail.in` }] })
     const added = await S('meetings').addToBulkMeet({ clientId: c.id, meetId: mid })
@@ -1853,7 +1854,7 @@ if (PHASE >= 2) {
   check(results, 'V3-19 demo clock', !refused.ok && j1.ok && /Demo clock/.test(strip) && Math.abs((simNow.now || 0) - (S19 - 2 * DAY + 60000)) < 5 * 60000 && rem.length === 1 && reg >= 1
     && j2.ok && cr.res?.sent >= 1 && cr.auto >= 1 && j3.ok && ended?.ok && ty.pulled >= 1 && ty.job && ty.thanked === ty.present && back && stripAfter === 0 && offAfter === 0,
     `an IS cannot move it (${refused.status || refused.code}); reminder day: every tab and the simulator moved (${j1.ok}), strip "${strip.trim().split('\n')[0]}", "${(rem[0] || '').slice(0, 70)}…" (${rem.length}); ${reg} registered; meet day 4:05 pm: client reminder sent to ${cr.res?.sent} (${cr.auto} automatic WhatsApp); after the end: attendance for ${ty.pulled}, ${ty.present} present, thank-you to ${ty.thanked}; back to real time: strip ${stripAfter}, offset ${offAfter}; simulator clock off by ${Math.round(Math.abs((simNow.now || 0) - (S19 - 2 * DAY + 60000)) / 1000)} s; end ${ended?.ok} ${ended?.code || ""}; thank-you job ${ty.job}; tab back ${back}; jumps ${[j1, j2, j3].map((j) => j.why).join(" | ")}`)
-}
+} catch (e) { const m = String(e.message).split('\n')[0]; check(results, `STOPPED in the part at line 1777`, false, `${/meetings\.mjs:(\d+)/.exec(e.stack || '')?.[1] || ''} ${m}`.slice(0, 400)) }
 await meetP('PUT', '/meet/clock', { offsetMs: 0 }, 'Admin').catch(() => {}) // never leave the demo clock moved
 
 // ================================================================ Product owner changes, 9 Dec 2026
@@ -1902,9 +1903,9 @@ await meetP('PUT', '/meet/clock', { offsetMs: 0 }, 'Admin').catch(() => {}) // n
   const prepFamilies = () => inPage(pIS, (db) => {
     const out = []
     for (const c of db.clients) {
-      if (out.length === 3) break
+      if (out.length === 6) break // six records of one person (was three families)
       const ms = c.members.filter((m) => !m.investor)
-      if (c.assignedTo !== 'u_is1' || !['Prospect', 'Lead'].includes(c.stage) || ms.length < 2 || c.callBlocked || c.ownershipPending) continue
+      if (c.assignedTo !== 'u_is1' || !['Prospect', 'Lead'].includes(c.stage) || ms.length < 1 /* B2B: one person per record */ || c.callBlocked || c.ownershipPending) continue
       if (db.events.some((e) => e.type === 'Bulk Meet' && e.clientId === c.id && !e.cancelled)) continue
       const pick = ms.slice(0, 4)
       pick.forEach((m, i) => { m.noMeetInvites = false; m.emails = [{ id: 'qa-lv-' + i, type: 'Personal', email: 'qa.lv.' + c.id.slice(-5) + '.' + i + '@examplemail.in' }]; m.contacts = (m.contacts || []).map((x, j) => (j === 0 ? { ...x, is_whatsapp: true, pendingAdd: false } : x)) })
@@ -2299,7 +2300,7 @@ await meetP('PUT', '/meet/clock', { offsetMs: 0 }, 'Admin').catch(() => {}) // n
 }
 
 // ================================================================ Meetings V4 (registration, live board, API alignment): V4-01 … V4-12
-if (PHASE >= 2) {
+if (PHASE >= 2) try {
   // the demo-clock test closed the shared tabs: fresh ones
   const pA = await openAs(browser, P, 'MHF500001', problems, 'P-Admin-v4'); const pIS = await openAs(browser, P, 'MHF500007', problems, 'P-IS-v4')
   const H = 3600000
@@ -2636,7 +2637,7 @@ if (PHASE >= 2) {
     check(results, 'R21-08 meet editor: fewer fields, clearer review', expected8 === 0 && previewAs8 === 0 && rev8.days >= 2 && rev8.side && /^Ready to create/.test(rev8.ready),
       `Expected audience ${expected8}; "Preview as" ${previewAs8}; review: timeline in ${rev8.days} day groups, the checklist beside the meet ${rev8.side}, "${rev8.ready}"`)
   }
-}
+} catch (e) { const m = String(e.message).split('\n')[0]; check(results, `STOPPED in the part at line 2303`, false, `${/meetings\.mjs:(\d+)/.exec(e.stack || '')?.[1] || ''} ${m}`.slice(0, 400)) }
 
 await browser.close()
 // the refused uploads above (3 GB, .exe, 5 hours) answer 413 / 415 on purpose

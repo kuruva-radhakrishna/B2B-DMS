@@ -11,6 +11,9 @@ const db = () => useDb()
 export const MASK = '••••'
 
 export const isInvestorMember = (m) => !!m?.investor
+/** The person's details are gone or kept back only once Registered B2B has accepted them; until then the record is read-only but complete. */
+export const detailsHidden = (c, m) => isInvestorMember(m) && (c?.stage === 'Registered' || !!m.investor.dataRemoved)
+export const investorTag = (m) => (!m?.investor ? '' : m.investor.status === 'Rejected' ? 'Registration failed' : m.investor.status === 'Pending' && !m.investor.dataRemoved ? 'Registration pending' : 'Registered BA')
 export const workableMembers = (c) => (c?.members || []).filter((m) => !isInvestorMember(m))
 export const investorMembers = (c) => (c?.members || []).filter(isInvestorMember)
 // B2B: no family concept (P2a). The whole record is registered in one handover: while it is waiting for Investor DMS

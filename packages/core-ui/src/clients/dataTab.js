@@ -1,6 +1,6 @@
 // Data tab: family, profession, money and vehicles (docs/DATA_TAB.md, 29 Dec 2026). Pure rules shared by both websites:
 // worked-out lines (experience, years, age, per month), the Money summary, and vehicle expiry status. Nothing here is saved.
-import { inr, fmtDate } from '../format.js'
+import { inr, fmtDate, maskId } from '../format.js'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const DAY = 86400000
@@ -131,7 +131,7 @@ export function vehicleRenewalsDue(personName, rows, now = Date.now()) {
       const n = daysUntil(r[field], now)
       if (n == null || n < 0 || n > RENEWAL_REMIND_DAYS) continue
       const d = new Date(r[field])
-      const reg = r.veh_registration_no ? ` (${r.veh_registration_no})` : ''
+      const reg = r.veh_registration_no ? ` (${maskId(r.veh_registration_no)})` : '' // the number stays hidden everywhere
       out.push({ key: `${r.id}:${kind}:${r[field]}`, kind, date: r[field], text: `${personName}'s ${VEHICLE_WORD[r.veh_type] || 'vehicle'} ${what}${reg} expires on ${d.getDate()} ${MONTHS[d.getMonth()]}.` })
     }
   }

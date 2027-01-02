@@ -3,7 +3,7 @@
 import { useDb } from '@/stores/db'
 import { now } from '@/utils/format'
 import { approvalChain, canActOn, canOwnRecords, hasSwitch, isLndRole, visibleUserIds } from './access'
-import { assertNoDuplicate, recentlyScreened } from './numberCheck'
+import { assertNoDuplicate, recentlyScreened, sameValues } from './numberCheck'
 import { transact } from '@/stores/sync'
 import { notify } from './notify'
 import { RuleError, assertRoom, clientName, fullName, releaseToPool } from './lifecycle'
@@ -45,11 +45,13 @@ function activateNext(req) {
   return false
 }
 
-/** USR-009: steps already waiting on a user who has since been deactivated move on by the same rule (jobs.js). */
+/** USR-009: steps already waiting on a user who has since been deactivated, or is now Absent, move on by the same rule (jobs.js). */
 export function rerouteDeactivatedApprovers() {
   const stuck = () => db().approvals.filter((a) => {
     const s = a.status === 'Pending' && currentStep(a)
-    return s && db().userById(s.userId)?.active === false && (s !== a.chain[a.chain.length - 1] || standInFor(a))
+    if (!s) return false
+    const u = db().userById(s.userId); const top = s === a.chain[a.chain.length - 1]
+    return (u?.active === false && (!top || standInFor(a))) || (u?.availability === 'Absent' && !top)
   })
   if (!stuck().length) return
   return transact(() => { for (const req of stuck()) { currentStep(req).state = 'Waiting'; activateNext(req) } })
@@ -110,6 +112,9 @@ function assertMaySubmit(me, { clientId, category, changes, payload }) {
  *  (the buttons read "Add" / "Save" then, not "Send for Approval"; 29 Dec 2026). */
 export const needsApprover = (userId = db().sessionUserId) => db().userById(userId)?.role !== 'Admin' && approvalChain(userId).length > 0
 
+/** What a request is about: names, mobiles or emails. Deleting a mobile counts as mobiles, deleting an email as emails. */
+const typesOf = (cats, changes = []) => new Set(cats.flatMap((x) => (x === 'Delete Mobile or Email' ? changes.filter((ch) => ch.kind === 'delete').map((ch) => (ch.section === 'email' ? 'Email' : 'Mobile')) : [x])))
+
 /**
  * Submit a request. Requester = signed-in user. Admin's own changes apply directly ([CONFIRM] D03 §23.2), and so do the
  * changes of anyone with nobody above them.
@@ -119,12 +124,17 @@ export function submitRequest({ clientId = null, category, categories, changes =
   const me = db().me
   const cats = categories || [category]
   if (clientId) {
-    const clash = pendingFor(clientId).find((a) => a.categories.some((x) => cats.includes(x)))
-    if (clash) throw new RuleError(`A ${clash.categories.join(' / ')} request is already pending for this record. Wait for it to finish.`)
+    const mine = typesOf(cats, changes)
+    const clash = pendingFor(clientId).flatMap((a) => [...typesOf(a.categories, a.changes)]).find((x) => mine.has(x))
+    if (clash) throw new RuleError(`${clash === 'Email' ? 'An' : 'A'} ${clash.toLowerCase()} request is already pending for this record. Wait for it to finish.`)
   }
   assertMaySubmit(me, { clientId, category: cats[0], changes, payload })
   const req = { id: db().nextId('APR'), clientId, category: cats[0], categories: cats, changes, payload, requestedBy: me.id, requestedOn: now(), status: 'Pending', chain: [], history: [] }
-  if (!needsApprover(me.id)) { applyRequest(req); req.status = 'Approved'; db().approvals.push(req); return req }
+  if (!needsApprover(me.id)) {
+    applyRequest(req); req.status = 'Approved'; db().approvals.push(req)
+    if (clientId) db().addActivity(clientId, 'approval', `changed: ${[...typesOf(cats, changes)].join(', ')}`) // nobody above them: no approval, but it is written down
+    return req
+  }
   req.chain = approvalChain(me.id).map((userId) => ({ userId, state: 'Waiting', at: null, edited: false }))
   db().approvals.push(req)
   activateNext(req)
@@ -137,6 +147,8 @@ export function approve(req, editedChanges = null, editedPayload = null) {
   const step = currentStep(req)
   if (!step || step.userId !== db().sessionUserId) throw new RuleError('This request is not pending your approval.')
   if (editedChanges) { req.changes = editedChanges; step.edited = true }
+  // a number or PAN the approver typed must have passed the existing-client check (assertApprovable, asynchronous)
+  if (editedPayload?.client && req.category === 'New Prospect' && !sameValues(editedPayload.client.members, req.payload.client.members) && !recentlyScreened(editedPayload.client.members)) throw new RuleError('The number check has not been run for these details. Please try again.')
   if (editedPayload) { req.payload = editedPayload; step.edited = true }
   const before = req.chain.map((s) => ({ ...s }))
   step.state = 'Approved'; step.at = now()
@@ -149,7 +161,7 @@ export function approve(req, editedChanges = null, editedPayload = null) {
     const memberName = req.changes?.[0]?.memberName || (c ? clientName(c) : fullName(req.payload?.client?.members?.[0] || {}))
     notify(req.requestedBy, 'N-26', `Your requested change to ${memberName}'s record was approved.`, c ? { path: `/record/${c.id}` } : { path: '/prospects' })
     if (c) db().addActivity(c.id, 'approval', `${req.categories.join(', ')} change approved by ${uname(step.userId)}`)
-  }
+  } else if (req.clientId) db().addActivity(req.clientId, 'approval', `${req.categories.join(', ')} change approved by ${uname(step.userId)}, now with ${uname(currentStep(req)?.userId)}`)
 }
 
 export function reject(req) {
@@ -174,6 +186,7 @@ function applyRequest(req) {
   const c = req.clientId ? db().clientById(req.clientId) : null
   if (req.category === 'New Prospect') {
     const nc = req.payload.client
+    if (!canOwnRecords(db().userById(nc.assignedTo))) throw new RuleError('Choose an RM as Assigned to.')
     assertRoom(nc.assignedTo) // 1500 re-checked at final approval (D02 §4.11)
     assertNoDuplicate(nc.members, null, { pending: false })
     nc.stage = 'Prospect'; nc.takeoverDate = now(); nc.createdAt = now()

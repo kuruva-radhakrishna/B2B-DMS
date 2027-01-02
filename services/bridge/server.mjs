@@ -70,6 +70,16 @@ const SITE_NAME = { P: 'Unregistered', I: 'Registered' } // names used in the sh
 const DIRFILE = path.join(DATA, 'directory.json')
 let D = readJson(DIRFILE, null) || { seq: 0, users: {}, teams: [], defaults: {}, audit: [], notices: [], noticeSeq: 0, bookSeq: 500000, handovers: {}, holdings: { Unregistered: null, Registered: null } }
 const saveDir = () => writeJson(DIRFILE, D)
+// 2 Jan 2027: "Create Prospect" is off for VP and President by default (B2B_09 §9); users saved earlier still had it on.
+// Someone Admin switched on by hand (an override), or a default Admin changed, stays as it is.
+{
+  let fixed = 0
+  for (const u of Object.values(D.users)) {
+    if (!['VP', 'President'].includes(u.role) || !u.switches?.create_prospect || typeof u.overrides?.create_prospect === 'boolean' || D.defaults?.[u.role]?.create_prospect === true) continue
+    u.switches = { ...u.switches, create_prospect: false }; u._ver = (u._ver || 0) + 1; u._seq = ++D.seq; fixed++
+  }
+  if (fixed) saveDir()
+}
 const HAS_BOOK = new Set(['IS', 'TL', 'VP', 'President']) // Activation + Onboarding ranks hold Book Codes
 // Branch is switched off (product owner, 28 Dec 2026): branch edits are not accepted; values already stored are left alone
 // and ignored by the websites. Turn on together with BRANCHES_ON in packages/core-ui/src/users/rules.js.

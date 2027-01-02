@@ -119,6 +119,8 @@ async function submitBulk() {
 const typeOptions = computed(() => [...EVENT_TYPES, ...(props.event?.type === '1-1 Intro' ? [{ value: '1-1 Intro' }] : [])].filter((t) => !(props.afterCall && t.value === 'Internal Meeting'))
   .filter((t) => t.value !== 'Bulk Meet' || isBulkEvent.value || bulkChoices.value.length)
   .filter((t) => !isOneToOne(props.event?.meeting?.kind) || VIDEO_TYPES.includes(t.value))
+  // a saved follow-up is never turned into a meeting: a meeting is made new, with its link, people and recording (2 Jan 2027)
+  .filter((t) => !props.event || meetingEvent.value || !(isVideoType(t.value) || ['In-Person Meeting', 'Internal Meeting', 'Bulk Meet'].includes(t.value)) || t.value === props.event.type)
   .map((t) => ({ label: t.value, value: t.value })))
 const client = computed(() => db.clientById(f.value.clientId))
 watch(() => [newBulk.value, bulkChoices.value], ([on, l]) => { if (on && !l.some((m) => m.meetId === bulkPick.value)) bulkPick.value = l[0]?.meetId || '' }) // not immediate: client is declared below

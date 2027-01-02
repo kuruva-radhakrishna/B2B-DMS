@@ -19,7 +19,7 @@ import DataTable from '@/components/DataTable.vue'
 import UserChip from '@/components/UserChip.vue'
 
 const db = useDb(); const router = useRouter()
-const recordName = (a) => { const c = a.clientId && db.clientById(a.clientId); return c ? clientName(c) : a.payload?.member ? fullName(a.payload.member) : a.payload?.name || '—' }
+const recordName = (a) => { const c = a.clientId && db.clientById(a.clientId); return c ? clientName(c) : a.payload?.client?.members?.[0] ? fullName(a.payload.client.members[0]) : a.payload?.member ? fullName(a.payload.member) : a.payload?.name || '—' }
 const source = () => {
   const me = db.sessionUserId; const ids = visibleUserIds()
   return db.approvals

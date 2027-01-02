@@ -44,7 +44,7 @@ function save() {
   if (needsRemark.value && !f.value.remark?.trim()) { remarkError.value = 'Remark is required when completing or cancelling a task.'; return }
   const due = f.value.date ? combineDateTime(f.value.date, f.value.time || '18:00') : null
   // nothing in the past: a new task, or an opened one whose due date or time was changed
-  if (due && (!props.task || due !== props.task.due)) { const why = f.value.time ? pastReason(due, 'Due date and time') : f.value.date < todayIso() ? 'Due date must be today or later.' : ''; if (why) { error.value = why; return } }
+  if (due && (!props.task || due !== props.task.due)) { const why = f.value.time || f.value.date < todayIso() ? pastReason(due, 'Due date and time') : due < Date.now() ? 'A task without a time is due at 6:00 PM. That has passed today: choose a time or a later date.' : ''; if (why) { error.value = why; return } }
   try {
     if (!props.task) {
       createTask({ title: f.value.title.trim(), description: f.value.description, priority: f.value.priority, status: f.value.status, assignedTo: f.value.assignedTo, due, remark: f.value.remark })

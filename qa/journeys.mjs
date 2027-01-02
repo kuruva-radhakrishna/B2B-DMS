@@ -232,13 +232,11 @@ await step('A2 Lead -> Move to Prospect', async () => {
   await dialog().getByText('Move to Prospect').click(); await dialog().getByRole('button', { name: 'SUBMIT' }).click(); await w(700)
   const crumb = await page.locator('header nav').innerText(); if (!crumb.includes('Prospects')) throw new Error('not Prospect: ' + crumb)
 })
-await step('A3 VP creates personal Prospect (assignee = self only)', async () => {
-  await login('MHF500003'); await page.goto(BASE + '/prospects'); await w(800)
-  await page.getByRole('button', { name: 'Create' }).click(); await w(500)
-  const field = page.locator('[role=dialog]').last().locator('div', { has: page.locator('label:text-is("Assigned to")') }).last()
-  await field.locator('button, [role=combobox]').first().click(); await w(300)
-  const opts = await page.locator('[role=listbox] [role=option]').count(); if (opts !== 1) throw new Error('assignee options ' + opts)
-  await page.keyboard.press('Escape'); await w(200); await page.keyboard.press('Escape')
+await step('A3 VP has no Create on Prospects (switch off from the start), a TL has', async () => {
+  await login('MHF500003'); await page.goto(BASE + '/prospects'); await w(1200)
+  if (!(await page.locator('tbody, table').count())) throw new Error('Prospects list did not open')
+  if (await page.getByRole('button', { name: 'Create' }).count()) throw new Error('VP sees Create')
+  await login('MHF500004'); await page.goto(BASE + '/prospects'); await page.getByRole('button', { name: 'Create' }).waitFor({ timeout: 8000 })
 })
 await step('A4 Admin Pool Junk with comment', async () => {
   await login('MHF500001'); await page.goto(BASE + '/pool'); await w(900)

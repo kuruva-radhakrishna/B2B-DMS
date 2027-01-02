@@ -1,8 +1,8 @@
 {
-  "contractVersion": "1.4.0",
+  "contractVersion": "1.5.0",
   "title": "F1 Investor handover - Prospect DMS to Investor DMS",
   "status": "Pending compliance sign-off",
-  "changedOn": "2026-12-28",
+  "changedOn": "2027-01-02",
   "note": "Compliance can change this list without code changes. The bridge strips every field that is not listed here and logs that it did.",
   "meta": [
     "handoverId",
@@ -43,7 +43,8 @@
     "mobiles",
     "emails",
     "addresses",
-    "productInterest"
+    "productInterest",
+    "whatsappOptOut"
   ],
   "personLists": {
     "mobiles": [
@@ -113,12 +114,18 @@
     "emails": "Emails",
     "addresses": "Addresses",
     "productInterest": "Product interest",
+    "whatsappOptOut": "Stopped WhatsApp messages (date and how)",
     "sourceName": "Source name (where the record came from in Prospect DMS)",
     "profiles": "Profession",
     "baProfile": "Profile details (practice, products, meeting discovery)",
     "rating": "Priority / Rating"
   },
   "changes": [
+    {
+      "version": "1.5.0",
+      "on": "2027-01-02",
+      "change": "WhatsApp opt-out added as a person field, so a client who stopped WhatsApp messages stays stopped after registration"
+    },
     {
       "version": "1.4.0",
       "on": "2026-12-28",

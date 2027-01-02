@@ -42,7 +42,7 @@ const browser = await launch()
 // each website's layout: the sections per role, the people table, the live section, where the call figures are
 const SITES = [
   { tag: 'P', base: P, api: `http://localhost:${env.P_API_PORT}`, want: { IS: 'overview,pipeline,registrations,meetings,clients,learning,calling,messaging', TL: 'overview,pipeline,registrations,meetings,clients,learning,calling,messaging,team', Admin: 'overview,pipeline,registrations,meetings,clients,learning,calling,messaging,team,sources' },
-    table: 'people', live: 'card-actions', callsTotal: '[data-testid=dash-kpi-calls] [data-value]', connected: '[data-testid=dash-kpi-open-rate]' },
+    table: 'people', live: 'card-actions', callsTotal: '[data-testid=dash-kpi-calls] [data-value]', connected: '[data-testid=dash-kpi-open-calls]' },
   { tag: 'I', base: I, api: `http://localhost:${env.I_API_PORT}`, want: { IS: 'overview,deals,meetings,book,onboarding,learning,calling', TL: 'overview,deals,meetings,book,onboarding,learning,calling,team', Admin: 'overview,deals,meetings,book,onboarding,learning,calling,team,ops' },
     table: 'people', live: 'card-actions', callsTotal: '[data-testid=dash-kpi-calls] [data-value]', connected: '[data-testid=dash-kpi-open-calls]' },
 ]
@@ -147,6 +147,7 @@ for (const site of SITES) {
 
   // DB-05 removing the chip shows the full list
   {
+    await pickRange(page, 'Last 60 days'); await page.waitForTimeout(1000) // early in a month there may be no calls yet, and a 0 opens nothing
     const num = page.locator(site.connected)
     await num.click(); await page.waitForTimeout(800)
     // Prospect DMS adds Investor DMS's calls: the menu asks which website - this website's list

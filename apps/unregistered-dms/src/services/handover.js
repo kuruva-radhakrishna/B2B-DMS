@@ -5,7 +5,8 @@ import { PRODUCT_INTEREST } from '@/data/masters'
 import { profilePayload } from '@mh/core-ui/clients/baProfile.js'
 import { now } from '@/utils/format'
 import { transact } from '@/stores/sync'
-import { RuleError, clientName, fullName, clearWindows, clockStart, capStart } from './lifecycle'
+import { RuleError, clientName, fullName, clearWindows, clockStart, capStart, closeFutureEvents, leaveMeets } from './lifecycle'
+import { canActOn } from './access'
 import { notify } from './notify'
 import { bridge, tp, loadContract } from './bridge'
 import { isInvestorMember, workableMembers, raiseException, normalize, TWO_RMS } from './family'
@@ -100,6 +101,8 @@ export function buildPayload(c, verifiedRows, investorPrimaryKey, handoverId, co
       relationship, pan: r.tp.pan, cid: r.tp.cid, platformFamilyId: r.tp.platformFamilyId,
       mobiles: (m.contacts || []).filter((x) => x.mobile && !x.pendingAdd).map((x) => ({ type: x.type, mobile: x.mobile, isWhatsapp: !!x.is_whatsapp })),
       emails: (m.emails || []).filter((e) => !e.pendingAdd).map((e) => ({ email: e.email })),
+      // contract 1.5.0: a client who stopped WhatsApp messages stays stopped after registration
+      whatsappOptOut: m.waOptOut ? { at: m.waOptOut.at || null, source: m.waOptOut.source || null } : null,
       addresses: (m.addresses || []).map((a) => ({ type: a.type, address: a.address, city: a.city, pin: a.pin, state: a.state, country: a.country })),
       productInterest: (m.product || []).map((k) => (k === 'pi_others' && m.productOther ? `Others: ${m.productOther}` : PRODUCT_LABEL[k] || k)), // Others carries its text (29 Dec 2026)
     }
@@ -124,7 +127,7 @@ function recheckRecord(clientId, verifiedRows) {
   if (verifiedRows.some((r) => c.members.find((m) => m.key === r.key)?.investor || !c.members.some((m) => m.key === r.key)) || c.members.some((m) => !verifiedRows.some((r) => r.key === m.key))) throw new RuleError('This record changed while registering, or a member is not verified. Nothing was registered.')
   // DECISION-12 (default, confirm): block while an approval request is pending on the record
   if (db().approvals.some((a) => a.clientId === c.id && a.status === 'Pending')) throw new RuleError('Resolve the pending approval request before converting.')
-  if (c.callLockBy || db().activeCall?.clientId === c.id) throw new RuleError('A call is in progress on this group. Register after the call.')
+  if (c.callLockBy || db().activeCall?.clientId === c.id) throw new RuleError('A call is in progress on this record. Register after the call.')
   return c
 }
 async function recheckPlatform(verifiedRows) {
@@ -153,6 +156,7 @@ export async function confirmConversion(clientId, rows, investorPrimaryKey) {
 
 function applyConversion(clientId, verifiedRows, investorPrimaryKey, contract) {
   const c = recheckRecord(clientId, verifiedRows)
+  if (!canActOn(c)) throw new RuleError('You cannot register this client.') // the RM, their seniors and Admin; never L&D
   const handoverId = nextHandoverId()
   const payload = buildPayload(c, verifiedRows, investorPrimaryKey, handoverId, contract?.contractVersion || '1.0.0')
   const at = now(); const fromStage = c.stage
@@ -171,12 +175,10 @@ function applyConversion(clientId, verifiedRows, investorPrimaryKey, contract) {
   c.platformFamilyId = c.platformFamilyId || verifiedRows[0].tp.platformFamilyId
   // 4. tag the verified people INVESTOR
   for (const r of verifiedRows) { const m = c.members.find((x) => x.key === r.key); m.investor = { handoverId, convertedAt: at, status: 'Pending', cid: r.tp.cid, platformFamilyId: r.tp.platformFamilyId, separateFamily: separate, dataRemoved: false }; m.pan = r.tp.pan }
-  // 5. future events: closed when only investors were on them, else the investors are taken off the client list
-  for (const e of db().events.filter((x) => x.clientId === c.id && !x.cancelled && x.start > at)) {
-    const left = (e.clientNames || []).filter((n) => !names.includes(n))
-    if ((e.clientNames || []).length && !left.length) { e.cancelled = true; e.closedReason = 'Closed – client converted'; e.closedAt = at }
-    else e.clientNames = left
-  }
+  // 5. future events are closed and the place in bulk meets is freed (2 Jan 2027: as on a release; before, the meet
+  //    registration stayed). Registered B2B can invite the BA again.
+  leaveMeets(c, 'Client registered as a BA')
+  closeFutureEvents(c, 'Closed – client registered', 'the client is being registered as a BA')
   // 6. messaging windows: investors' numbers leave the selectors (calls.js); the record window stays for the other members
   // 7. not counted toward 1500 any more (plCount counts Prospect + Lead only; DECISION-14)
   // DECISION-19 (default, confirm): a verified person's number on another advisor's Prospect/Lead -> Admin exception + calls blocked there
@@ -240,6 +242,8 @@ function stripInvestorData(m) {
   Object.assign(m, keep, { contacts: [], emails: [], addresses: [], product: [], extra: {} })
 }
 
+const REASON_WORDS = { DUPLICATE_INVESTOR: 'this person is already in Registered B2B' }
+const reasonWords = (code) => (code ? `: ${REASON_WORDS[code] || code}` : '')
 export function applyAck(h, status, reasonCode = null) {
   if (!h || h.status !== 'Pending') return
   const c = db().clientById(h.clientId)
@@ -267,8 +271,8 @@ export function applyAck(h, status, reasonCode = null) {
   } else {
     h.status = 'Failed'
     if (c) for (const m of c.members.filter((x) => x.investor?.handoverId === h.id)) m.investor.status = 'Rejected'
-    if (c) db().addActivity(c.id, 'stage', `Conversion not accepted by Registered B2B${reasonCode ? ` (${reasonCode})` : ''}.`)
-    notify(db().users.filter((u) => u.role === 'Admin').map((u) => u.id), 'HND-FAIL', `Conversion of ${c ? clientName(c) : 'a client'} to Registered BA failed${reasonCode ? ` (${reasonCode})` : ''}.`, c ? { path: `/record/${c.id}` } : null)
+    if (c) db().addActivity(c.id, 'stage', `Conversion not accepted by Registered B2B${reasonWords(reasonCode)}.`)
+    notify(db().users.filter((u) => u.role === 'Admin').map((u) => u.id), 'HND-FAIL', `Conversion of ${c ? clientName(c) : 'a client'} to Registered BA failed${reasonWords(reasonCode)}.`, c ? { path: `/record/${c.id}` } : null)
   }
 }
 

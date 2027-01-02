@@ -12,7 +12,7 @@ import { phoneBook, startCall, windowOpen } from '@/services/calls'
 import { isLndRole } from '@/services/access'
 import { clientName, fullName } from '@/services/lifecycle'
 import { fmtPanelDate, now } from '@/utils/format'
-import { MASK } from '@/services/family'
+import { MASK, detailsHidden, investorTag } from '@/services/family'
 import { clientMeetingsLine } from '@/services/meetings'
 import { canAddFromRecord } from '@/services/broadcasts'
 import PanelBroadcastLists from '@/components/broadcast/PanelBroadcastLists.vue'
@@ -30,7 +30,7 @@ const mobiles = computed(() => p.value.contacts.filter((x) => x.mobile && !x.pen
 const nextEvent = computed(() => db.events.filter((e) => e.clientId === c.value.id && !e.cancelled && e.type !== 'Bulk Meet' && !e.meeting?.tba && e.start > now()).sort((a, b) => a.start - b.start)[0])
 const meetingsLine = computed(() => clientMeetingsLine(c.value)) // DECISION-MEET-V1-12 (default, confirm)
 const canCall = computed(() => !props.readonly && ['Pool', 'Prospect', 'Lead'].includes(c.value.stage) && !c.value.callBlocked) // B2B: no family concept (P2a)
-const pInv = computed(() => !!p.value.investor)
+const pInv = computed(() => detailsHidden(c.value, p.value))
 const book = computed(() => phoneBook(c.value))
 const showPool = computed(() => c.value.stage === 'Pool')
 function dial(mobile, name, close) {
@@ -61,7 +61,7 @@ function memberMenu(m) {
     <div class="flex gap-3 border-b px-5 py-4">
       <div class="flex size-12 shrink-0 items-center justify-center rounded-6 bg-surface-gray-3 text-xl text-ink-gray-6">{{ (p.first_name || '?')[0] }}</div>
       <div class="min-w-0">
-        <div class="flex items-center gap-1.5 truncate text-xl text-ink-gray-9">{{ clientName(c) }}<span v-if="pInv" class="rounded-4 border border-outline-green-3 bg-surface-green-1 px-1 text-2xs font-semibold text-ink-green-7">INVESTOR</span></div>
+        <div class="flex items-center gap-1.5 truncate text-xl text-ink-gray-9">{{ clientName(c) }}<span v-if="p.investor" class="rounded-4 border border-outline-green-3 bg-surface-green-1 px-1 text-2xs font-semibold text-ink-green-7">{{ investorTag(p) }}</span></div>
         <div v-if="!lndUser" class="mt-2 flex gap-1.5">
           <Popover v-if="canCall && allNumbers.length > 1" align="start">
             <template #trigger><button class="flex size-8 items-center justify-center rounded-4 bg-surface-gray-2 hover:bg-surface-gray-3" title="Call"><span class="lucide-phone size-4" /></button></template>
@@ -107,7 +107,7 @@ function memberMenu(m) {
         <dt class="text-ink-gray-6">Customer Type</dt><dd class="text-right text-ink-gray-7">{{ customerType }}</dd>
         <dt class="text-ink-gray-6">Language</dt><dd class="text-right text-ink-gray-7">{{ p.language || '-' }}</dd>
         <!-- risk appetite from the Data tab (Investor Behavior; DECISION-DT-04): the advisor's view, before a call -->
-        <template v-if="p.extra?.risk_appetite"><dt class="text-ink-gray-6">Risk appetite</dt><dd class="text-right"><span class="rounded-full px-2 py-0.5 text-xs font-medium" :class="{ Conservative: 'bg-surface-blue-2 text-ink-blue-7', Moderate: 'bg-surface-amber-2 text-ink-amber-8', 'High (Aggressive)': 'bg-surface-red-2 text-ink-red-7' }[p.extra.risk_appetite] || 'bg-surface-gray-2 text-ink-gray-7'" data-testid="risk-pill">{{ p.extra.risk_appetite }}</span></dd></template>
+        <template v-if="p.extra?.risk_appetite"><dt class="text-ink-gray-6">Risk appetite</dt><dd class="text-right"><span class="rounded-full px-2 py-0.5 text-xs font-medium" :class="{ Conservative: 'bg-surface-blue-2 text-ink-blue-7', Moderate: 'bg-surface-amber-2 text-ink-amber-8', High: 'bg-surface-red-2 text-ink-red-7' }[p.extra.risk_appetite] || 'bg-surface-gray-2 text-ink-gray-7'" data-testid="risk-pill">{{ p.extra.risk_appetite }}</span></dd></template>
         </template>
         <template v-if="!showPool">
           <dt class="text-ink-gray-6">Call Status</dt><dd class="text-right text-ink-gray-7">{{ c.callStatus || '-' }}</dd>

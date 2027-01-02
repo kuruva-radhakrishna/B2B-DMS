@@ -2,13 +2,13 @@
 // Pool. IS/TL/VP/President: only their own random batch of 20, no search/filters, NEXT (POOL-002..005, 013..015; Fig 4921).
 // NEXT is enabled only while the batch holds fewer than 20 records (work the batch first).
 // Admin: whole Pool with search, filters, Total rows and bulk Junk / Convert (D02 §3.10-3.11, D06 §3; Fig 22955, 23433).
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Button, dialog, toast } from 'frappe-ui'
 import { useDb } from '@/stores/db'
 import { useList } from '@/composables/useList'
 import { isAdmin } from '@/services/access'
-import { myBatch, nextBatch, poolNotice, clientName, primaryMobile, cityState, adminConvert, adminJunk, plCount } from '@/services/lifecycle'
+import { myBatch, nextBatch, poolNotice, clientName, primaryMobile, cityState, adminConvertChecked, adminJunk, plCount, firstDraw } from '@/services/lifecycle'
 import { LIMITS } from '@/data/masters'
 import { screenBatch } from '@/services/numberCheck'
 import { openSettings } from '@/composables/settings'
@@ -33,6 +33,8 @@ const shownBatch = computed(() => (L.silentIds.value ? batch.value.filter((r) =>
 // F3: the draw itself is checked (lifecycle.js); opening the Pool re-checks a batch already held (POOL-013)
 const heldToast = (n) => n && toast.info(`${n} record(s) matched an existing client and were taken out of the Pool.`)
 onMounted(() => { if (!isAdmin()) screenBatch(db.sessionUserId).then(heldToast) })
+// the first batch says the same as NEXT does (2 Jan 2027)
+watch(firstDraw, (r) => { if (!r || isAdmin()) return; firstDraw.value = null; heldToast(r.held); if (r.count && r.count < LIMITS.POOL_BATCH) toast.info(`Showing ${r.count} available records. More records will become available shortly.`) }, { immediate: true })
 const drawing = ref(false)
 async function next() {
   drawing.value = true
@@ -58,8 +60,8 @@ const selection = ref([])
 const junkOpen = ref(false)
 function doJunk(comment) { try { adminJunk(selection.value, comment); toast.success('Moved to Junk'); selection.value = [] } catch (e) { toast.error(e.message) } }
 const pick = ref({ open: false, to: 'Prospect' })
-function convert(advisorId) {
-  try { adminConvert(selection.value, pick.value.to, advisorId); toast.success(`${selection.value.length} record(s) converted to ${pick.value.to} for ${db.userById(advisorId).name}`); selection.value = [] }
+async function convert(advisorId) {
+  try { await adminConvertChecked(selection.value, pick.value.to, advisorId); toast.success(`${selection.value.length} record(s) converted to ${pick.value.to} for ${db.userById(advisorId).name}`); selection.value = [] }
   catch (e) { toast.error(e.message) }
 }
 const bulkMenu = computed(() => [

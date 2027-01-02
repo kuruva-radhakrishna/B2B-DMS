@@ -75,7 +75,8 @@ export function sendProductUpdates({ S, BC, LND, setTime, now, site = 'investor'
     S.sessionUserId = admin.id
     try {
       setTime(at)
-      BC.sendTestToMe({ templateId: t.id, values })
+      BC.sendTestToMe({ templateId: t.id, values, channel: 'wa' })
+      if (t.email) BC.sendTestToMe({ templateId: t.id, values, channel: 'email' }) // a test on each channel (2 Jan 2027)
       const r = BC.sendBroadcast({ listId: productListId(product), templateId: t.id, values, channels: 'fallback', when: 'now', confirm: BC.sendPlan(productListId(product), 'fallback', at).counts.ok })
       setTime(at + 60000); S.sessionUserId = null
       BC.sendDue(r.id)

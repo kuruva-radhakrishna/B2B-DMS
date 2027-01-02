@@ -45,7 +45,7 @@ export function startCall(c, mobile, personName, { live = null } = {}) {
   if (c.stage === 'Registered' || (c.members.length && c.members.every((m) => m.investor))) throw new RuleError('Nobody can call a Registered BA.')
   assertCanCall(c)
   if (db().pendingLog) throw new RuleError('Please complete your incomplete call log first.')
-  if (c.callLockBy && c.callLockBy !== db().sessionUserId && !lockStale(c)) throw new RuleError('Someone else is already on a call with this client or group.')
+  if (c.callLockBy && c.callLockBy !== db().sessionUserId && !lockStale(c)) throw new RuleError('Someone else is already on a call with this client.')
   c.callLockBy = db().sessionUserId; c.callLockAt = now()
   db().activeCall = { clientId: c.id, mobile, personName: personName || clientName(c), startedAt: now(), minimized: false, direction: 'Outbound', ...(live ? { live } : {}) }
 }
@@ -100,6 +100,7 @@ export function logManualCall(c, { direction, mobile, at, duration, connected, r
   if (db().activeCall) throw new RuleError('You are on a call. Log it when the call ends.')
   if (db().pendingLog) throw new RuleError('Please complete your incomplete call log first.')
   assertCanCall(c)
+  if (c.callBlocked) throw new RuleError(`Calls are blocked on this record: ${c.callBlocked.reason}. Contact Admin.`) // DECISION-19: logging one is blocked too
   if (!mobile) throw new RuleError('Mobile Number is mandatory.')
   if (!at || at > now()) throw new RuleError('Call date and time cannot be in the future.')
   const base = { clientId: c.id, stageAtCall: c.stage, direction, mobile, at, duration: connected ? Math.max(1, duration || 0) : 0, madeBy: db().sessionUserId, recording: false, manual: true }

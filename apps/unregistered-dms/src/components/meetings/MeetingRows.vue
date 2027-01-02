@@ -80,7 +80,7 @@ function join() { window.open(link.value.meetLink, '_blank', 'noopener') }
 // meeting is Done unless the client didn't join. When Google Meet couldn't tell (in person, or no attendance) the RM can mark
 // "Client didn't join" and undo it.
 const clientKind = computed(() => ['in_person', 'one_now', 'one_later', 'legacy'].includes(kind.value))
-const ended = computed(() => props.event.end <= Date.now())
+const ended = computed(() => after.value) // a meeting that ended early too: Google Meet's attendance is in (2 Jan 2027)
 const manual = computed(() => (typeof props.event.meeting?.clientJoined === 'boolean' ? props.event.meeting.clientJoined : null))
 const canMark = computed(() => ended.value && clientKind.value && !att.value?.client)
 const minText = (m) => (m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`)

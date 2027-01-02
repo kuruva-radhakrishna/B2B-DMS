@@ -58,9 +58,9 @@ try {
   const all = [fam, other, hidden]
   const canOpen = (c) => c !== hidden
   const name = (m) => [m.first_name, m.last_name].filter(Boolean).join(' ')
-  const formats = ['PBA100014', ' crm-lead-2026-00014 ', 'BA60903', 'cid 60903', 'MH-PR-10234', 'CRM-LEAD-26-14', '12345', 'BA00012'].map(REF.looksLikeClientId)
-  const probs = [REF.referenceProblem(fam, ''), REF.referenceProblem(fam, 'MH-PR-10234'), REF.referenceProblem(fam, 'crm-lead-2026-00011'), REF.referenceProblem(fam, 'BA61234'), REF.referenceProblem(fam, 'PBA100020')]
-  const vis = REF.referenceView(all, 'crm-lead-2026-00021', canOpen, name)
+  const formats = ['PBA100014', ' pba100014 ', 'BA60903', 'ba 60903', 'MH-PR-10234', 'CRM-LEAD-26-14', '12345', 'BA0012'].map(REF.looksLikeClientId)
+  const probs = [REF.referenceProblem(fam, ''), REF.referenceProblem(fam, 'MH-PR-10234'), REF.referenceProblem(fam, 'pba100011'), REF.referenceProblem(fam, 'BA61234'), REF.referenceProblem(fam, 'PBA100020')]
+  const vis = REF.referenceView(all, 'pba100021', canOpen, name)
   const byCid = REF.referenceView(all, 'BA60001', canOpen, name)
   const hid = REF.referenceView(all, 'PBA100030', canOpen, name)
   const none = REF.referenceView(all, 'PBA109999', canOpen, name)
@@ -140,7 +140,7 @@ const fx = await inPage(pIS, (db, S) => {
   const toast1 = await toastText(pIS); await closeToasts(pIS)
   await sec.scrollIntoViewIfNeeded(); await shot(pIS, 'ref_chip_light')
   // another field changed and saved with the Data tab's Save: the reference stays
-  await pIS.locator('[data-section=product] input[type=checkbox]').first().click(); await sleep(200)
+  await pIS.locator('[data-section=product] [data-product]').first().click(); await sleep(200)
   await pIS.getByRole('button', { name: 'Save', exact: true }).click(); await sleep(600)
   const kept = await inPage(pIS, (db, S, id) => db.clientById(id).members[0].referredBy?.clientId || null, fx.fam)
   // the name opens the referrer's record
@@ -308,7 +308,7 @@ const fx = await inPage(pIS, (db, S) => {
   const f = (q) => SRCH.searchIndex(ix, q, see).map((h) => `${h.client.familyId}:${h.member.key}:${h.matchedOn}`)
   const t = {
     name: f('riya shah3'), anyOrder: f('Shah3 Riya'), prefix: f('ri sha'), primary: f('ramesh shah1'),
-    id: f('crm-lead-2026-50002'), idPart: f('LEAD-2026-5000'), idDigits: f('50004'), cid: f('cid 60903'),
+    id: f('pba150002'), idPart: f('PBA15000'), idDigits: f('150004'), cid: f('ba 60903'),
     mob: f('9123400001'), mob91: f('+91 91234 00001'), mob0: f('091234 00001'), mobPart: f('4000 01'),
     family: f('fam-1003'), referrer: f('PBA100002'),
     hiddenById: f('PBA100005'), hiddenByName: f('shah5'),

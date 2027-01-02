@@ -4,12 +4,12 @@
 // (split prompt §6.4, DECISION-16); its owner never changes. B2B: no family concept (P2a).
 import { ref } from 'vue'
 import { useDb } from '@/stores/db'
-import { screenRecords, POOL_DOWN_MSG } from './numberCheck'
+import { screenRecords, numberCheck, POOL_DOWN_MSG } from './numberCheck'
 import { LIMITS, FAMILY_STAGES } from '@/data/masters'
 import { DAY, now } from '@/utils/format'
 import { notify } from './notify'
 import { canOwnRecords, isLndRole } from './access'
-import { isDnd, raiseException, MATCHES_CLIENT, isInvestorMember, workableMembers, isRegistrationPending } from './family'
+import { isDnd, raiseException, resolveException, normalize, MATCHES_CLIENT, isInvestorMember, detailsHidden, workableMembers, isRegistrationPending } from './family'
 
 export class RuleError extends Error {}
 const db = () => useDb()
@@ -17,7 +17,7 @@ const db = () => useDb()
 export const primary = (c) => c.members[0]
 export const fullName = (m) => [m?.first_name, m?.middle_name, m?.last_name].filter(Boolean).join(' ')
 export const clientName = (c) => (c ? fullName(primary(c)) : '')
-export const primaryMobile = (c) => (isInvestorMember(primary(c)) ? '' : primary(c)?.contacts?.[0]?.mobile || '')
+export const primaryMobile = (c) => (detailsHidden(c, primary(c)) ? '' : primary(c)?.contacts?.[0]?.mobile || '')
 export const cityState = (c) => { const a = primary(c)?.addresses?.[0]; return a ? [a.city, a.state].filter(Boolean).join(', ') : '-' }
 export const productShort = (c, short) => (primary(c)?.product || []).map((k) => short[k]).filter(Boolean).join(', ')
 const daysSince = (t) => (t ? Math.floor((now() - t) / DAY) : 0)
@@ -68,6 +68,8 @@ function refreshInactivePool() {
 }
 /** Why the last draw handed nothing out ('' = it worked); the Pool page shows it. */
 export const poolNotice = ref('')
+/** What the first draw gave (count, held), for the same messages as NEXT. */
+export const firstDraw = ref(null)
 const drawing = new Map() // userId -> the draw in progress
 const screening = new Set() // record ids being checked, so two draws never pick the same one
 
@@ -75,7 +77,7 @@ const screening = new Set() // record ids being checked, so two draws never pick
 export function myBatch(userId) {
   refreshInactivePool()
   const batch = db().clients.filter((c) => c.stage === 'Pool' && c.batchOf === userId)
-  if (!batch.length) drawBatch(userId)
+  if (!batch.length && !drawing.has(userId)) drawBatch(userId).then((r) => { if (r.count || r.held) firstDraw.value = r }).catch(() => {})
   return batch
 }
 /** Resolves to { count, held }, { full } or { paused }. replace = NEXT. */
@@ -129,20 +131,35 @@ export function holdPoolRecord(c, why = 'family') {
 }
 /** Cancels the person's meet participation and frees the place; nothing is sent to them. The meeting service is told by
  *  cancelReleasedRegistrations (meetings.js). Meets that have ended keep their history. */
-function leaveMeets(c) {
+export function leaveMeets(c, reason = 'Record returned to Pool') {
   for (const inv of db().meetInvites || []) {
     if (inv.clientId !== c.id || inv.state === 'cancelled') continue
     const meet = (db().meetCache || []).find((m) => m.meetId === inv.meetId)
     if (meet && (meet.status === 'ended' || meet.start + meet.duration * 60000 <= Date.now())) continue
-    Object.assign(inv, { servicePending: inv.linkType === 'personal' && !!inv.registrationId, state: 'cancelled', cancelledAt: Date.now(), cancelReason: 'Record returned to Pool', relinkNeeded: false, tellStatus: null })
+    Object.assign(inv, { servicePending: inv.linkType === 'personal' && !!inv.registrationId, state: 'cancelled', cancelledAt: Date.now(), cancelReason: reason, relinkNeeded: false, tellStatus: null })
   }
 }
-/** Future events (a Bulk Meet event counts until its meet ends) are closed. */
-function closeFutureEvents(c) {
+/** Future events (a Bulk Meet event counts until its meet ends, an all-day event until its day ends) are closed; what has
+ *  been held stays as it was. The other people on a meeting are told, and its Google Meet is removed by
+ *  cancelClosedMeetings (meetings.js). 2 Jan 2027: before, Junk also cancelled meetings already held. */
+export function closeFutureEvents(c, closedReason = 'Closed – record returned to Pool', why = 'the client went back to the Pool') {
+  const endsAt = (e) => (e.bulkMeetId ? e.end || e.start : e.allDay ? new Date(e.end || e.start).setHours(23, 59, 59, 999) : e.start)
   for (const e of db().events) {
-    if (e.clientId !== c.id || e.cancelled || (e.bulkMeetId ? e.end || e.start : e.start) <= now()) continue
-    Object.assign(e, { cancelled: true, closedReason: 'Closed – record returned to Pool', closedAt: now() })
+    if (e.clientId !== c.id || e.cancelled || endsAt(e) <= now()) continue
+    Object.assign(e, { cancelled: true, closedReason, closedAt: now() })
+    if (e.bulkMeetId || !(e.meeting?.providerId || e.type === 'In-Person Meeting')) continue
+    if (e.meeting?.providerId) e.meeting = { ...e.meeting, servicePending: true }
+    notify((e.attendees || []).filter((id) => id !== db().sessionUserId), 'MEET-CANCELLED', `The meeting with ${clientName(c)} on ${new Date(e.start).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })} was cancelled: ${why}.`, null, null, { tab: 'Events' })
   }
+}
+/** Requests still waiting on a record that leaves its RM are cancelled, with the new numbers and emails they were for. */
+function cancelRequests(c, why) {
+  const open = db().approvals.filter((a) => a.clientId === c.id && a.status === 'Pending')
+  for (const a of open) {
+    a.status = 'Cancelled'
+    notify(a.requestedBy, 'APR-CANCEL', `Your pending change request on ${clientName(c)} was cancelled because ${why}.`)
+  }
+  for (const m of c.members) for (const k of ['contacts', 'emails']) if (m[k]?.some((x) => x.pendingAdd)) m[k] = m[k].filter((x) => !x.pendingAdd)
 }
 // What each Pool call does to the record is written on it (product owner, 28 Dec 2026): before, a not-connected Pool call
 // moved the record to the Inactive Pool silently, and a connected one said "Released to Pool" although it never left it.
@@ -152,9 +169,17 @@ function toInactivePool(c) {
   c.stage = 'Pool'; c.poolState = 'Inactive'; c.inactiveUntil = now() + LIMITS.INACTIVE_POOL_DAYS * DAY; c.batchOf = null
 }
 
+export const ADMIN_NO_BOOK = 'An Admin has no clients of their own. Tick the client in the Pool list, choose Convert, and pick the RM.'
+export const HELD_MSG = 'This record matches an existing client and cannot be given out.'
+/** A Pool record may become this person's Prospect or Lead: never an Admin's or L&D's, and never one held out of the Pool. */
+export function assertMayTakeFromPool(c, ownerId) {
+  if (!canOwnRecords(db().userById(ownerId))) throw new RuleError(ADMIN_NO_BOOK)
+  if (c.poolHold) throw new RuleError(HELD_MSG)
+  assertRoom(ownerId)
+}
 /** Pool -> Prospect / Lead (T-02, T-03; D02 §3.6.4). */
 export function convertFromPool(c, to, ownerId) {
-  assertRoom(ownerId)
+  assertMayTakeFromPool(c, ownerId)
   c.everConverted = true // A4 applies only to records never converted (D06 §6.2.2)
   c.assignedTo = ownerId; c.takeoverDate = now(); c.batchOf = null; c.poolState = null; delete c.convertDueBy
   // no lastCallAt without a call: an older one can't expire the record, the clock runs from the takeover (clockStart)
@@ -183,6 +208,7 @@ export function releaseToPool(c, reason = 'Release to Pool') {
   leaveMeets(c)
   // OQ-15: future events are closed
   closeFutureEvents(c)
+  cancelRequests(c, 'the client went back to the Pool')
   // POOL-016 fresh view: the next specialist starts from a clean history. Everything up to and including the
   // release is hidden from non-Admin users; they see one neutral "Returned to the Pool" entry.
   c.freshViewAfter = now() + 1
@@ -193,17 +219,29 @@ export function releaseToPool(c, reason = 'Release to Pool') {
   return c.poolState
 }
 
+const PENDING_MSG = 'A registration is waiting for this client. Nothing can be changed until it is done.'
 /** L&D never change record data or stage (ROLE-004, X04). */
 function assertNotLnd() { if (isLndRole(db().me?.role)) throw new RuleError('L&D users see records read-only.') }
 export function moveToLead(c) { // T-09 (clocks unchanged, PL-008)
   assertNotLnd()
   if (c.stage !== 'Prospect') throw new RuleError('Only a Prospect can be moved to Lead.')
+  if (isRegistrationPending(c)) throw new RuleError(PENDING_MSG)
   stageChange(c, 'Lead', 'moved it from Prospect to Lead')
+}
+/** Admin, several at once: all of them or none (2 Jan 2027). */
+export function moveManyToLead(ids) {
+  assertAdmin()
+  const list = ids.map((id) => db().clientById(id)).filter(Boolean)
+  if (list.some((c) => c.stage !== 'Prospect')) throw new RuleError('Only Prospects can be moved to Lead. Refresh the list.')
+  if (list.some(isRegistrationPending)) throw new RuleError(PENDING_MSG)
+  for (const c of list) moveToLead(c)
+  return list.length
 }
 /** Lead -> Prospect only. A registered BA never comes back as a Prospect (BRG-004, product owner, 26 Dec 2026). */
 export function moveToProspect(c) {
   assertNotLnd()
   if (c.stage !== 'Lead') throw new RuleError(c.stage === 'Registered' ? 'A registered BA cannot be moved back to Prospect.' : 'Only a Lead can be moved to Prospect.')
+  if (isRegistrationPending(c)) throw new RuleError(PENDING_MSG)
   stageChange(c, 'Prospect', 'moved it from Lead to Prospect')
 }
 
@@ -211,11 +249,11 @@ export function moveToProspect(c) {
 
 // ---------------- PAN verification (simulated Transaction Platform; D02 §5.2, INV-001) ----------------
 export const PAN_RE = /^[A-Z]{5}[0-9]{4}[A-Z]$/
-/** 'empty' | 'invalid' | 'nomatch' | 'ok'. Demo rule: any valid PAN or BA Code verifies; a PAN starting with "X" has no match. */
+/** 'empty' | 'invalid' | 'nomatch' | 'ok'. Demo rule: any valid PAN verifies (a BA Code only in Register as BA); a PAN starting with "X" has no match. */
 export function checkPan(value) {
   const v = String(value || '').trim().toUpperCase()
   if (!v) return 'empty'
-  if (!PAN_RE.test(v) && !/^BA\d{5}$/.test(v)) return 'invalid'
+  if (!PAN_RE.test(v)) return 'invalid'
   return v.startsWith('X') ? 'nomatch' : 'ok'
 }
 /** Verify one person's PAN from the Data tab, at any stage (product-owner decision 06 Nov 2026).
@@ -239,13 +277,28 @@ export function verifyMemberPan(c, memberKey, value) {
 function assertOwner(userId) {
   if (!canOwnRecords(db().userById(userId))) throw new RuleError('Records can only be given to an RM, TL, VP or President.')
 }
+/** Admin's Convert on the Pool and Junk lists: the same check for existing clients as every RM's batch runs first
+ *  (POOL-013). No answer = nothing is given out. */
+export async function adminConvertChecked(ids, to, advisorId) {
+  assertAdmin()
+  const list = ids.map((id) => db().clientById(id)).filter(Boolean)
+  const valuesOf = (c) => c.members.flatMap((m) => [...(m.contacts || []).map((x) => x.mobile), m.pan || m.extra?.pan]).filter(Boolean)
+  const res = await numberCheck(list.flatMap(valuesOf), 'Admin convert')
+  if (!res.ok || res.off) throw new RuleError('The number check is not available right now. Nothing was given out. Try again later.')
+  const hits = list.filter((c) => valuesOf(c).some((v) => res.yes.has(normalize(v))))
+  if (hits.length) {
+    for (const c of hits) if (c.stage === 'Pool') holdPoolRecord(c, 'F3')
+    throw new RuleError('A selected record matches an existing client and cannot be given out.')
+  }
+  return adminConvert(ids, to, advisorId)
+}
 export function adminConvert(ids, to, advisorId) {
   assertAdmin()
   assertOwner(advisorId) // ROLE-004
   if (!['Prospect', 'Lead'].includes(to)) throw new RuleError('Convert to Prospect or Lead.')
   const list = ids.map((id) => db().clientById(id))
   if (list.some((c) => !['Pool', 'Junk'].includes(c.stage))) throw new RuleError('Only Pool or Junk records can be converted here. Refresh the list.')
-  if (list.some((c) => c.poolHold)) throw new RuleError('A selected record matches an existing client and cannot be given out.') // §6.7.4
+  if (list.some((c) => c.stage === 'Pool' && c.poolHold)) throw new RuleError('A selected record matches an existing client and cannot be given out.') // §6.7.4
   assertRoom(advisorId, list.length)
   // leaving Junk goes through the same checks as Restore (JUNK-008)
   const junked = list.filter((c) => c.stage === 'Junk')
@@ -305,12 +358,10 @@ export function moveToJunk(c, by = 'Admin', from = null, comment = '', rule = nu
   clearWindows(c); delete c.convertDueBy
   c.batchOf = null; c.assignedTo = null; c.poolState = null; c.inactiveUntil = null; c.callLockBy = null
   // OQ-53: a junked person leaves every meet too (before the events go, no message)
-  leaveMeets(c)
-  db().events.filter((e) => e.clientId === c.id && !e.cancelled).forEach((e) => { e.cancelled = true })
-  db().approvals.filter((a) => a.clientId === c.id && a.status === 'Pending').forEach((a) => {
-    a.status = 'Cancelled'
-    notify(a.requestedBy, 'APR-CANCEL', `Your pending change request on ${clientName(c)} was cancelled because the record was moved to Junk.`)
-  })
+  leaveMeets(c, 'Record moved to Junk')
+  closeFutureEvents(c, 'Closed – record moved to Junk', 'the client was moved to Junk')
+  cancelRequests(c, 'the record was moved to Junk')
+  if (wasOwner) c.prevOwner = wasOwner // the seniors' "Lost" figure counts it for the RM who had it
   stageChange(c, 'Junk', by === 'System' ? `Moved to Junk by the system (${rule}: ${RULE_TEXT[rule] || ''})` : `Moved to Junk by Admin${comment ? ` – “${comment}”` : ''}`)
   return wasOwner
 }
@@ -346,7 +397,12 @@ export function restoreFromJunk(ids) {
   for (const id of ids) {
     const c = db().clientById(id)
     junkLogEntry(c, 'Restored', c.movedFrom || '-')
-    c.junkRule = null; c.numberReports = {}
+    c.junkRule = null; c.numberReports = {}; c.callStatus = null
+    // a record held out of the Pool comes back free: the number check runs again before anyone is given it
+    if (c.poolHold) {
+      c.poolHold = null
+      for (const e of (db().exceptions || []).filter((x) => !x.resolved && x.type === MATCHES_CLIENT && x.clientId === c.id)) resolveException(e.id, 'Restored from Junk. The number check runs again before the client is given out.')
+    }
     const back = 'Pool'
     c.counters = { notConnected: 0, notInterested: 0, releases: 0, poolCalls: 0 }
     c.poolState = 'Active'; c.inactiveUntil = null
@@ -364,7 +420,8 @@ export function adminAssign(ids, userId) {
   if (list.some((c) => !['Prospect', 'Lead'].includes(c.stage))) throw new RuleError('Only Prospects and Leads can be assigned. Refresh the list.')
   assertRoom(userId, list.filter((c) => c.assignedTo !== userId).length)
   for (const c of list) {
-    if (c.assignedTo !== userId) clearWindows(c)
+    if (c.assignedTo === userId) continue // already theirs: the clocks go on
+    clearWindows(c)
     c.assignedTo = userId
     c.takeoverDate = now()
     db().addActivity(c.id, 'owner', `Admin assigned to ${db().userById(userId).name}`)
@@ -374,6 +431,8 @@ export function adminAssign(ids, userId) {
 export function adminRelease(ids) {
   assertAdmin()
   if (ids.some((id) => !['Prospect', 'Lead'].includes(db().clientById(id)?.stage))) throw new RuleError('Only Prospects and Leads can be released. Refresh the list.')
+  const waiting = ids.map((id) => db().clientById(id)).find(isRegistrationPending) // all or nothing
+  if (waiting) throw new RuleError(`${clientName(waiting)} is waiting to be registered and cannot be released. Nothing was released.`)
   for (const id of ids) {
     const c = db().clientById(id)
     releaseToPool(c, 'Admin release')
@@ -382,7 +441,7 @@ export function adminRelease(ids) {
 
 // ---------------- IS Mapping transfer (D06 §7, MAP-*) ----------------
 export function holdings(userId) {
-  const cs = db().clients.filter((c) => c.assignedTo === userId)
+  const cs = db().clients.filter((c) => c.assignedTo === userId && !isRegistrationPending(c)) // one waiting to be registered stays with its RM
   return {
     prospects: cs.filter((c) => c.stage === 'Prospect').length,
     leads: cs.filter((c) => c.stage === 'Lead').length,
@@ -402,7 +461,7 @@ export function executeTransfer(fromId, plan) {
   const summary = {}
   const bump = (u, k, n = 1) => { summary[u] = summary[u] || { prospects: 0, leads: 0 }; summary[u][k] += n }
   for (const [k, stage] of [['prospects', 'Prospect'], ['leads', 'Lead']]) {
-    const pool = db().clients.filter((c) => c.assignedTo === fromId && c.stage === stage).sort(() => Math.random() - 0.5) // random (MAP-006)
+    const pool = db().clients.filter((c) => c.assignedTo === fromId && c.stage === stage && !isRegistrationPending(c)).sort(() => Math.random() - 0.5) // random (MAP-006)
     for (const a of plan[k]) {
       for (let i = 0; i < Number(a.count || 0) && pool.length; i++) {
         const c = pool.pop(); c.assignedTo = a.userId; c.takeoverDate = now(); clearWindows(c) // clocks restart from the takeover (PL-006)
@@ -424,13 +483,16 @@ export function runClocks() {
     if (['Prospect', 'Lead'].includes(c.stage) && !isRegistrationPending(c) && remDays(c) <= 0) releaseToPool(c, 'Timer expiry') // PL-004 / PL-005
     if (c.stage === 'Pool' && !c.poolHold && holdsFamilyNumber(c)) holdPoolRecord(c) // §6.7.4
   }
-  for (const t of db().tasks) if (['To-Do', 'In Progress'].includes(t.status) && t.due && t.due < now()) t.status = 'Expired' // TASK-005
+  for (const t of db().tasks) if (['To-Do', 'In Progress'].includes(t.status) && t.due && t.due < now()) { // TASK-005
+    t.status = 'Expired'
+    if (t.createdBy && t.createdBy !== t.assignedTo && !t.lnd) notify(t.createdBy, 'N-06', `${t.title} expired. ${db().userById(t.assignedTo)?.name || 'The person it was assigned to'} did not finish it in time.`, { path: '/tasks' })
+  }
   refreshInactivePool()
 }
 
 /** 7-day warnings (N-15..N-20) for a user, generated once per session. */
 export function generateWarnings(userId) {
-  const mine = db().clients.filter((c) => c.assignedTo === userId)
+  const mine = db().clients.filter((c) => c.assignedTo === userId && !isRegistrationPending(c)) // the clocks never move those
   const near = (stage, f) => mine.filter((c) => c.stage === stage && f(c))
   const inact = (c) => LIMITS.PL_INACTIVITY_DAYS - daysSince(clockStart(c)) <= LIMITS.WARNING_DAYS
   const cap = (c) => LIMITS.PL_CAP_DAYS - daysSince(capStart(c)) <= LIMITS.WARNING_DAYS

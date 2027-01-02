@@ -18,6 +18,7 @@ import ProductInterest from './ProductInterest.vue'
 import { CONTACT_TYPES, ADDRESS_TYPES, RELATIONSHIPS, LIMITS } from '@/data/masters'
 import { pendingFor, pendingChangeIndex, submitRequest, needsApprover } from '@/services/approvals'
 import { fullName, verifyMemberPan, RuleError } from '@/services/lifecycle'
+import { detailsHidden, investorTag } from '@/services/family'
 import DataField from './DataField.vue'
 import ReferenceField from './ReferenceField.vue'
 import { checkReference, setReference } from '@/services/reference'
@@ -88,9 +89,9 @@ const removalKeys = computed(() => (groupReq.value?.payload?.op === 'remove' ? g
 const isPendingField = (field) => !!pendIdx.value[`${member.value.key}:identity:${field}`]
 const rowPending = (section, rowId) => pendIdx.value[`${member.value.key}:${section}:${rowId}`]
 const verifiedView = computed(() => false) // the Verified (Transaction) side exists only in Investor DMS
-const isInvestorPerson = computed(() => !!member.value.investor)
+const isInvestorPerson = computed(() => detailsHidden(c.value, member.value)) // accepted: name only; waiting or failed: everything, read-only
 const isVerifiedMember = computed(() => !c.value.verifiedKeys || c.value.verifiedKeys.includes(member.value.key) || member.value.key === 'p')
-const disabled = computed(() => props.readonly || verifiedView.value || isInvestorPerson.value)
+const disabled = computed(() => props.readonly || verifiedView.value || !!member.value.investor)
 
 // ---------- diff ----------
 const NAME_FIELDS = ['first_name', 'middle_name', 'last_name']
@@ -132,6 +133,7 @@ function validate() {
   if (x.organ_donor && !x.organ_donor_id) e.organ_donor_id = 'Organ Donor ID is mandatory when Organ Donor is ticked.'
   for (const s of DATA_SECTIONS) for (const f of s.fields || []) if (f.notFuture && x[f.key] && new Date(x[f.key]) > new Date()) e[f.key] = `${f.label} cannot be in the future.`
   for (const s of DATA_SECTIONS.filter((s) => s.kind === 'table')) for (const r of x[s.key] || []) for (const col of s.columns) if (col.type === 'currency' && r[col.key] !== '' && r[col.key] != null && !(Number(r[col.key]) > 0)) e[s.key] = 'Amounts must be whole rupees above zero.'
+  for (const s of DATA_SECTIONS) for (const f of s.fields || []) if (f.type === 'currency' && (!f.showIf || f.showIf(x)) && x[f.key] !== '' && x[f.key] != null && !(Number(x[f.key]) > 0)) e[f.key] = `${f.label} must be above zero.`
   for (const s of SOCIAL) { const r = cleanSocial(s.key, x[s.field]); if (r.error) e[s.field] = r.error }
   // months and years (docs/DATA_TAB.md): not in the future; the current job can't start before the first one
   const nowMonth = thisMonth(), year = new Date().getFullYear()
@@ -383,7 +385,7 @@ const fieldShown = (f, vals) => (typeof f.showIf === 'function' ? f.showIf(vals)
       <div class="dms-toolbar-scroll flex gap-5 overflow-x-auto overflow-y-hidden"><template v-if="personTabs.length > 1">
         <button v-for="t in personTabs" :key="t.key" class="-mb-px flex items-center gap-1.5 whitespace-nowrap border-b-2 pb-2 text-base"
           :class="personIdx === t.i ? 'border-ink-gray-9 font-medium text-ink-gray-9' : 'border-transparent text-ink-gray-6'" @click="personIdx = t.i">
-          {{ t.label }}<span v-if="t.investor" class="rounded-4 border border-outline-green-3 px-1 text-2xs font-semibold text-ink-green-7">INVESTOR</span><span v-if="t.red" class="size-1.5 rounded-full bg-surface-red-7" title="Part of a pending removal" />
+          {{ t.label }}<span v-if="t.investor" class="rounded-4 border border-outline-green-3 px-1 text-2xs font-semibold text-ink-green-7">Registered BA</span><span v-if="t.red" class="size-1.5 rounded-full bg-surface-red-7" title="Part of a pending removal" />
         </button></template>
       </div>
       <div class="flex items-center gap-2 pb-1.5">
@@ -397,7 +399,7 @@ const fieldShown = (f, vals) => (typeof f.showIf === 'function' ? f.showIf(vals)
 
     <!-- investor member: name + Investor tag only (DECISION-13) -->
     <div v-if="isInvestorPerson" class="rounded-6 border p-4" data-testid="investor-masked">
-      <div class="flex items-center gap-2 text-lg text-ink-gray-9">{{ fullName(member) }}<span class="rounded-4 border border-outline-green-3 bg-surface-green-1 px-1.5 text-xs font-semibold text-ink-green-7">INVESTOR</span></div>
+      <div class="flex items-center gap-2 text-lg text-ink-gray-9">{{ fullName(member) }}<span class="rounded-4 border border-outline-green-3 bg-surface-green-1 px-1.5 text-xs font-semibold text-ink-green-7">{{ investorTag(member) }}</span></div>
       <dl class="mt-3 grid grid-cols-[160px_1fr] gap-y-1.5 text-sm">
         <dt class="text-ink-gray-6">Client ID</dt><dd class="text-ink-gray-8 tabular" data-testid="investor-cid">{{ member.investor.cid || member.cid || '—' }}</dd>
         <dt class="text-ink-gray-6">Record ID</dt><dd class="text-ink-gray-8 tabular">{{ c.id }}</dd>

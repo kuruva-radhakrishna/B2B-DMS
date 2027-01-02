@@ -9,7 +9,7 @@ import { useDb } from '@/stores/db'
 import { useList } from '@/composables/useList'
 import { fullName } from '@/services/lifecycle'
 import { workableMembers, isInvestorMember } from '@/services/family'
-import { clientName, primaryMobile, cityState, restoreFromJunk, adminConvert, junkLogCsv } from '@/services/lifecycle'
+import { clientName, primaryMobile, cityState, restoreFromJunk, adminConvertChecked, junkLogCsv } from '@/services/lifecycle'
 import { fmtDateTime, fmtMobile, DAY, maskPhoneX, maskEmail } from '@/utils/format'
 import PageHeader from '@/components/PageHeader.vue'
 import SilentFilterBar from '@/components/SilentFilterBar.vue'
@@ -53,9 +53,9 @@ function downloadLog() {
   const a = document.createElement('a'); a.href = url; a.download = 'dms-junk-log.csv'; a.click(); URL.revokeObjectURL(url)
 }
 const pick = ref({ open: false, to: 'Prospect' })
-function convert(advisorId) {
+async function convert(advisorId) {
   try {
-    adminConvert(selection.value, pick.value.to, advisorId)
+    await adminConvertChecked(selection.value, pick.value.to, advisorId)
     toast.success(`${selection.value.length} record(s) converted to ${pick.value.to} for ${db.userById(advisorId).name}`)
     selection.value = []
   } catch (e) { toast.error(e.message) }

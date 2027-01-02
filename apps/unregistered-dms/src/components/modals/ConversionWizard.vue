@@ -73,7 +73,7 @@ const stateText = (r) => (STATE[r.state]?.text || '').replace('{advisor}', r.tp?
       </div>
     </template>
     <div v-if="client">
-        <p class="mb-3 text-p-sm text-ink-gray-6">Enter PAN/CID for the primary client and every group member. The whole record is registered together: if a member cannot be verified, fix the PAN or remove that member from the record first.</p>
+        <p class="mb-3 text-p-sm text-ink-gray-6">Enter the client's PAN or CID and verify it on the Transaction Platform. If it cannot be verified, check the PAN and try again.</p>
         <div class="space-y-1" data-testid="wizard-rows">
           <div v-for="(r, i) in rows" :key="r.key" class="flex items-center gap-3 py-1.5" :data-person="r.name">
             <PersonTip :name="r.name"><span class="flex size-7 items-center justify-center rounded-full bg-surface-gray-3 text-2xs font-medium">{{ initials(r.name) }}</span></PersonTip>
